@@ -72,6 +72,13 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
  .score-band .tools .tbtn{min-height:30px;padding:0 8px;font-size:11px}
  .score-band #lost{font-size:10px!important}
 }
+.play-layout.completed{height:auto;min-height:100vh}
+@media(max-width:700px){
+ .play-layout.completed{height:auto;min-height:100dvh;grid-template-rows:auto auto;overflow:visible}
+ .play-layout.completed .play-left{overflow:visible}
+ .play-layout.completed .play-left .advice{display:block;flex:none}
+ .play-layout.completed .score-band{overflow:visible}
+}
 </style>
 </head>
 <body>
@@ -115,6 +122,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
    <button class="btn" id="trainBtn" aria-pressed="false">Allenamento</button>
    <button class="btn" id="blindBtn" aria-pressed="false">Senza consigli</button>
    <button class="btn" id="liveBtn" aria-pressed="false">Partita live</button>
+   <button class="btn" id="accountBtn">Accedi / profilo</button>
    <div class="seg" id="seg"><button data-r="1">1°</button><button data-r="2">2°</button><button data-r="3">3°</button></div>
   </div>
   <p class="hintline" id="profline" hidden></p>
@@ -190,11 +198,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .pls{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:14px}
 .pc{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
 .pc.me{border:2px solid var(--felt)}
+.pc.active{box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 75%,transparent)}
 .pc h4{margin:0;display:flex;justify-content:space-between;align-items:baseline;font:700 24px/1.1 "Barlow Condensed",sans-serif}
 .pc h4 small{font:500 14px Barlow,sans-serif;color:var(--mute)}
 .pc .tt2{font:700 40px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
 .pc p{margin:4px 0 0;font-size:14px;color:var(--mute)}
-.md{display:flex;gap:4px;margin-top:8px}.md span{width:28px;height:28px;display:block}
+.md{display:flex;gap:4px;margin-top:8px}.md span{width:28px;height:28px;display:block}.md span.held{outline:2px solid var(--acc);outline-offset:1px;border-radius:4px;transform:translateY(-3px)}
 .upb{height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden}.upb i{display:block;height:100%;background:var(--felt)}
 .ltools{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
 .ban{margin-top:12px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--acc) 25%,transparent)}
@@ -287,6 +296,9 @@ th{font-size:14px;color:var(--mute);font-weight:500}
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="setT">
  <div class="pan" id="pan"></div>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<script src="supabase-client.js"></script>
 <script src="engine.js"></script>
 <script src="stats.js"></script>
 <script>
@@ -382,6 +394,7 @@ ${ST?`<li>Sezione superiore: ${st.upRaw} punti, più del ${Math.round(uc)}% dell
   <div class="kpi"><div><b>${Math.round(avg(r=>r.v2??r.v*10))}</b><span>voto medio /100</span></div><div><b>${fmt(avg(r=>r.tot))}</b><span>punteggio medio</span></div><div><b>${sg(avg(r=>r.luck))}</b><span>fortuna media</span></div><div><b>${fmt(avg(r=>r.lost))}</b><span>punti persi a partita</span></div><div><b>${Math.max(...H.map(r=>r.tot))}</b><span>record</span></div></div>
   <div class="scroll"><table><thead><tr><th>Data</th><th>Punti</th><th>Voto</th><th>Fortuna</th><th>Persi</th></tr></thead><tbody>${H.slice(-10).reverse().map(r=>`<tr><td>${r.d}</td><td>${r.tot}</td><td>${Math.round(r.v2??r.v*10)}</td><td>${sg(r.luck)}</td><td>${fmt(r.lost)}</td></tr>`).join('')}</tbody></table></div>`:''}${S.prof?`<div class="tools">${resetBtn(S.prof)}</div>`:''}
   <p class="note">Come si calcola: ogni mossa sposta il punteggio atteso. La parte dovuta ai dadi è fortuna, la parte dovuta alle tue scelte rispetto a quella ottimale sono errori; le due insieme danno esattamente il totale. Il voto è 100 × e<sup>−persi/40</sup>: 100 senza errori, 78 con 10 punti persi, 61 con 20, 37 con 40.</p>
+  ${S.live?'<p class="note">La serie online continua dal pannello della stanza quando tutti i giocatori hanno concluso.</p>':'<div class="tools"><button class="tbtn" id="newFromReport">Nuova partita</button></div>'}
   </div>`;
 }
 function drawDist(){
@@ -406,7 +419,7 @@ function renderReview(done){
   const good=cnt[0]+cnt[1], errs=L.filter(e=>e.loss>=0.05).sort((x,y)=>y.loss-x.loss);
   const item=e=>`<li><span>${badge(grade(e.loss))} Turno ${e.t}, lancio ${e.r} · dadi <span style="white-space:nowrap">${esc(e.d)}</span><br>Hai scelto: ${esc(e.me)}${e.loss>=0.05?` · meglio: <strong>${esc(e.best)}</strong>`:''}</span><b>${e.loss>=0.005?'−'+fmt2(e.loss):''}</b></li>`;
   el.className='wrap rev';
-  const R=S.blind?reportHTML():'';
+  const R=done?reportHTML():'';
   el.innerHTML=R+`<h3>Revisione della partita</h3>
    <p class="note">Precisione: <strong>${Math.round(100*good/L.length)}%</strong> delle mosse migliori o eccellenti · punti attesi persi: <strong>${fmt2(S.lost)}</strong></p>
    <div class="grs">${GR.map((g,k)=>`<div>${badge(g)}<b>${cnt[k]}</b></div>`).join('')}</div>
@@ -431,11 +444,14 @@ function renderDice(anim){
   let tipVals=null;
   if(a&&a.keeps){tipVals=a.keeps[0].keep.slice()}
   const tip=S.dice.map(v=>{if(!tipVals)return false;const i=tipVals.indexOf(v);if(i>=0){tipVals.splice(i,1);return true}return false});
-  $('dice').classList.toggle('big',!!P.big);$('dice').style.setProperty('--nd',V.nd);$('dice').innerHTML=S.dice.map((v,i)=>`<button class="die${S.held[i]?' held':''}${tip[i]?' tip':''}${anim&&P.anim&&!S.held[i]?' roll':''}" data-i="${i}" aria-label="dado ${i+1}: ${v||'non tirato'}${S.held[i]?', tenuto':''}">${dieSVG(v)}</button>`).join('');
+  $('dice').classList.toggle('big',!!P.big);$('dice').style.setProperty('--nd',V.nd);$('dice').innerHTML=S.dice.map((v,i)=>`<button class="die${S.held[i]?' held':''}${tip[i]?' tip':''}${anim&&P.anim&&!S.held[i]?' roll':''}" data-i="${i}" aria-label="dado ${i+1}: ${v||'non tirato'}${S.held[i]?', tenuto':''}" ${canAct()?'':'disabled'}>${dieSVG(v)}</button>`).join('');
   $('rolls').innerHTML='Lancio '+[1,2,3].map(n=>`<i class="${S.roll>=n?'on':''}"></i>`).join('');
-  $('rollBtn').disabled=S.roll>=3||state().mask===V.full;
+  $('rollBtn').disabled=S.roll>=3||state().mask===V.full||!canAct();
+  $('varBtn').disabled=!!S.live;
+  $('editBtn').disabled=!!S.live;$('trainBtn').disabled=!!S.live;$('newg').disabled=!!S.live;$('undo').disabled=!!S.live;
   $('rollBtn').textContent=S.roll===0?'Tira':S.held.every(h=>h)?'Tieni tutti':'Ritira';
   $('trayband').classList.toggle('edit',S.edit);
+  $('editBtn').disabled=!!S.live;$('trainBtn').disabled=!!S.live;$('newg').disabled=!!S.live;$('undo').disabled=!!S.live;
   $('editBtn').setAttribute('aria-pressed',S.edit);$('trainBtn').setAttribute('aria-pressed',S.train);$('blindBtn').setAttribute('aria-pressed',!!S.blind);$('blindBtn').textContent=S.blind&&S.prof?'Senza consigli · '+S.prof:'Senza consigli';{const pl=$('profline');pl.hidden=!S.blind;if(S.blind)pl.innerHTML=`Giocatore: <strong></strong> · <button class="lnk" id="profChange">cambia</button>`,pl.querySelector('strong').textContent=S.prof||'nessuno'}
   [...$('seg').children].forEach(b=>b.classList.toggle('on',+b.dataset.r===S.roll));
   $('hintline').textContent=S.edit?'Tocca un dado per cambiarne il valore, poi scegli il numero del lancio.':S.roll===0?'Tira per iniziare il turno.':'Tocca un dado per tenerlo (bordo giallo = consiglio). Tocca una casella per segnare.';
@@ -483,7 +499,7 @@ function renderCard(){
       else ctl=`<input data-e="${i}" inputmode="numeric" aria-label="${N[i]}" value="${v??''}" placeholder="—">`;
       return `<div class="row"><span class="nm">${N[i]}</span><span class="pv"></span>${ctl}</div>`;
     }
-    return `<button class="row${done?' done':''}${i===bestCat?' best':''}${S.pend===i&&!done?' pend':''}" data-c="${i}" ${done||S.roll===0||!diceOK()||!allowed?'disabled':''}><span class="nm">${N[i]}</span><span class="pv">${pv}</span><span class="pt">${done?v:''}</span></button>`;
+    return `<button class="row${done?' done':''}${i===bestCat?' best':''}${S.pend===i&&!done?' pend':''}" data-c="${i}" ${done||S.roll===0||!diceOK()||!allowed||!canAct()?'disabled':''}><span class="nm">${N[i]}</span><span class="pv">${pv}</span><span class="pt">${done?v:''}</span></button>`;
   };
   $('up').innerHTML=[0,1,2,3,4,5].map(row).join('');$('lo').innerHTML=lowerIdx().map(row).join('');
   const per=V.upT/21,par=[0,1,2,3,4,5].reduce((p,i)=>p+(S.scores[i]!==null?per*(i+1):0),0);
@@ -492,21 +508,26 @@ function renderCard(){
   $('upNeed').textContent=st.upRaw>=V.upT?'· bonus preso':par?`· ${diff>=0?'+':''}${diff} rispetto a "${['','uno','due','tre','quattro'][per]} per numero"`:'';
   $('lost').textContent=S.blind&&st.mask!==V.full?'':S.moves?`Mosse valutate: ${S.moves} · punti attesi persi: ${fmt2(S.lost)}`:'';
 }
-const render=anim=>{renderDice(anim);renderAdvice();renderCard();save();if(typeof renderLive==='function'){renderLive();livePush()}};
+const render=anim=>{document.querySelector('.play-layout').classList.toggle('completed',state().mask===V.full);renderDice(anim);renderAdvice();renderCard();save();if(typeof renderLive==='function'){renderLive();livePush()}};
 const snap=()=>{hist.push(JSON.stringify(S));if(hist.length>60)hist.shift()};
 
-$('dice').addEventListener('click',e=>{const b=e.target.closest('.die');if(!b)return;const i=+b.dataset.i;
+$('dice').addEventListener('click',e=>{const b=e.target.closest('.die');if(!b||!canAct())return;const i=+b.dataset.i;
   if(S.edit){snap();S.dice[i]=S.dice[i]%6+1;if(S.roll===0)S.roll=1;S.fb=null;S.pend=null;render();return}
   if(S.roll===0||S.roll>=3)return;S.held[i]=S.held[i]?0:1;render()});
-$('rollBtn').addEventListener('click',()=>{
-  if(S.roll>=3)return;snap();
-  if(S.roll>0&&ready&&diceOK()){const a=analysis();const kept=S.dice.filter((v,i)=>S.held[i]).sort();
-    const me=a.keeps.find(k=>k.keep.join()===kept.join());const loss=a.best-me.val;S.moves++;S.lost+=loss;S.log.push({t:turnNo(),r:S.roll,d:S.dice.slice().sort().join('-'),k:'keep',h:!S.blind,me:'Tieni '+keepStr(kept),best:a.keeps[0].keep.length===V.nd?`Fermati e segna in ${N[a.cats[0].cat]} (${a.cats[0].pts})`:'Tieni '+keepStr(a.keeps[0].keep),loss});
-    S.fb=loss<0.005?{ok:1,l:0,t:`Lancio ${S.roll}: tenere ${keepStr(kept)} era la scelta migliore.`}:{ok:0,l:loss,t:`Lancio ${S.roll}: tenendo ${keepStr(kept)} hai perso ${fmt2(loss)} punti attesi. Meglio tenere ${keepStr(a.keeps[0].keep)}.`};}
-  else S.fb=null;
-  S.dice=S.dice.map((v,i)=>S.roll>0&&S.held[i]&&v?v:rollDie(i));
-  if(S.roll===0||P.unhold)S.held=Array(V.nd).fill(0);S.roll++;S.pend=null;if(P.sort)sortDice();render(true)});
-document.querySelector('.card').addEventListener('click',e=>{const b=e.target.closest('button.row');if(!b||b.disabled||!ready)return;
+function recordKeepDecision(){
+  if(!(S.roll>0&&ready&&diceOK())){S.fb=null;return null}
+  const a=analysis(),kept=S.dice.filter((v,i)=>S.held[i]).sort(),me=a.keeps.find(k=>k.keep.join()===kept.join());
+  if(!me)return null;const loss=a.best-me.val;
+  return{loss,kept,best:a.keeps[0],roll:S.roll,dice:S.dice.slice().sort().join('-'),turn:turnNo(),
+    text:loss<0.005?`Lancio ${S.roll}: tenere ${keepStr(kept)} era la scelta migliore.`:`Lancio ${S.roll}: tenendo ${keepStr(kept)} hai perso ${fmt2(loss)} punti attesi. Meglio tenere ${keepStr(a.keeps[0].keep)}.`};
+}
+function applyKeepDecision(d){if(!d)return;S.moves++;S.lost+=d.loss;S.log.push({t:d.turn,r:d.roll,d:d.dice,k:'keep',h:!S.blind,me:'Tieni '+keepStr(d.kept),best:d.best.keep.length===V.nd?`Fermati e segna in ${N[analysis().cats[0].cat]} (${analysis().cats[0].pts})`:'Tieni '+keepStr(d.best.keep),loss:d.loss});S.fb=d.loss<0.005?{ok:1,l:0,t:d.text}:{ok:0,l:d.loss,t:d.text}}
+$('rollBtn').addEventListener('click',async()=>{
+  if(S.roll>=3||!canAct()||CLOUD.rolling)return;snap();const decision=recordKeepDecision();
+  const held=(S.roll===0||P.unhold)?Array(V.nd).fill(false):S.held.map(Boolean);
+  if(S.live){CLOUD.rolling=true;renderDice(false);try{const result=await YatzyCloud.rollDice(S.live.id,held);CLOUD.rolling=false;applyKeepDecision(decision);S.dice=result.dice;S.held=result.held;S.roll=result.roll;S.pend=null;if(P.sort)sortDice();Tkey='';render(true)}catch(e){if(hist.length)S=Object.assign(JSON.parse(hist.pop()),{edit:S.edit});alert('Il lancio non è stato registrato: '+errText(e));render()}finally{CLOUD.rolling=false;renderDice(false)}return}
+  applyKeepDecision(decision);S.dice=S.dice.map((v,i)=>S.roll>0&&S.held[i]&&v?v:rollDie());if(S.roll===0||P.unhold)S.held=Array(V.nd).fill(0);S.roll++;S.pend=null;if(P.sort)sortDice();render(true)});
+document.querySelector('.card').addEventListener('click',e=>{const b=e.target.closest('button.row');if(!b||b.disabled||!ready||!canAct())return;
   if(P.confirm&&S.pend!==+b.dataset.c){S.pend=+b.dataset.c;renderCard();return}S.pend=null;
   const c=+b.dataset.c, a=analysis(), st=a.st, cv=YZ.catValue(st,c,YZ.rollIdx(S.dice));if(!cv)return;snap();
   const loss=a.best-cv.val;S.moves++;S.lost+=loss;
@@ -517,20 +538,21 @@ document.querySelector('.card').addEventListener('click',e=>{const b=e.target.cl
   const bestTxt=a.keeps&&a.keeps[0].keep.length<V.nd?`era meglio tenere ${keepStr(a.keeps[0].keep)} e ritirare`:`era meglio ${N[a.cats[0].cat]} (${a.cats[0].pts})`;
   S.fb=loss<0.005?{ok:1,l:0,t:`${N[c]} con ${cv.pts}: mossa ottimale.`}:{ok:0,l:loss,t:`${N[c]} con ${cv.pts}: persi ${fmt2(loss)} punti attesi, ${bestTxt}.`};
   S.scores[c]=cv.pts;S.extra=(S.extra||0)+(cv.extra||0);S.roll=0;S.dice=Array(V.nd).fill(0);S.held=Array(V.nd).fill(0);render()});
-document.querySelector('.card').addEventListener('change',e=>{const el=e.target.closest('[data-e]');if(!el)return;snap();const i=+el.dataset.e;const v=el.value.trim();S.scores[i]=v===''||isNaN(+v)?null:+v;Tkey='';render()});
-$('editBtn').addEventListener('click',()=>{S.edit=!S.edit;if(!S.edit&&P.sort)sortDice();render()});
-$('trainBtn').addEventListener('click',()=>{S.train=!S.train;if(S.train)S.blind=false;render()});
+document.querySelector('.card').addEventListener('change',e=>{const el=e.target.closest('[data-e]');if(!el||!canAct()||S.live)return;snap();const i=+el.dataset.e;const v=el.value.trim();S.scores[i]=v===''||isNaN(+v)?null:+v;Tkey='';render()});
+$('editBtn').addEventListener('click',()=>{if(S.live)return;S.edit=!S.edit;if(!S.edit&&P.sort)sortDice();render()});
+$('trainBtn').addEventListener('click',()=>{if(S.live)return;S.train=!S.train;if(S.train)S.blind=false;render()});
 const inGame=()=>S.roll>0||S.scores.some(v=>v!==null);
 const newGame=()=>Object.assign(S,{extra:0,scores:Array(V.nc).fill(null),dice:Array(V.nd).fill(0),held:Array(V.nd).fill(0),roll:0,lost:0,moves:0,fb:null,log:[],turns:[],gid:Date.now(),pend:null});
 $('blindBtn').addEventListener('click',()=>{if(S.blind){S.blind=false;S.fb=null;render();return}openProf()});
 $('trayband').addEventListener('click',e=>{if(e.target.closest('#profChange'))openProf()});
 function openProf(){
+  if(CLOUD?.ready){if(!CLOUD.profile){openAccount();return}if(inGame()&&!S.blind)newGame();S.prof=CLOUD.profile.username;S.blind=true;S.train=false;S.fb=null;render();return}
   $('pan').innerHTML=`<div class="ph"><h2 id="setT">Chi gioca?</h2><button class="xbtn" id="setX">Chiudi</button></div><p class="note">La modalità senza consigli salva voto, fortuna e storico nel profilo scelto.${inGame()?' Scegliendo un profilo parte una nuova partita.':''}</p><div class="profs">${PROFS.map(pr=>{const h=histG(pr);return `<button data-prof="${pr}"${S.prof===pr?' aria-pressed="true"':''}><b>${pr}</b><span>${h.length?`${h.length} ${h.length===1?'partita':'partite'} · voto medio ${Math.round(h.reduce((a,r)=>a+(r.v2??r.v*10),0)/h.length)} · record ${Math.max(...h.map(r=>r.tot))}`:'Nessuna partita ancora'}</span></button>`}).join('')}</div>`;
   $('sheet').classList.add('open');$('setX').focus();
 }
-$('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.roll=+b.dataset.r;if(!diceOK())S.dice=S.dice.map(v=>v||1);render()});
-$('undo').addEventListener('click',()=>{if(!hist.length)return;S=Object.assign(JSON.parse(hist.pop()),{edit:S.edit});render()});
-$('newg').addEventListener('click',()=>{snap();newGame();ARM=null;render()});
+$('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!canAct())return;S.roll=+b.dataset.r;if(!diceOK())S.dice=S.dice.map(v=>v||1);render()});
+$('undo').addEventListener('click',()=>{if(S.live||!hist.length)return;S=Object.assign(JSON.parse(hist.pop()),{edit:S.edit});render()});
+$('newg').addEventListener('click',()=>{if(S.live)return;snap();newGame();ARM=null;render()});
 
 
 function sortDice(){const z=S.dice.map((v,i)=>[v,S.held[i]]).sort((a,b)=>(a[0]||9)-(b[0]||9));S.dice=z.map(x=>x[0]);S.held=z.map(x=>x[1])}
@@ -576,111 +598,152 @@ $('sheet').addEventListener('click',e=>{
     if(k==='sort'&&P.sort)sortDice();if(k==='confirm')S.pend=null}
   saveP();applyLook();const y=$('pan').scrollTop;renderSet();$('pan').scrollTop=y;render()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('sheet').classList.contains('open'))closeSet()});
-$('rev').addEventListener('click',e=>{const rb=e.target.closest('[data-reset]');if(!rb)return;const pr=rb.dataset.reset;if(ARM===pr){resetHist(pr);ARM=null}else ARM=pr;renderAdvice()});
+$('rev').addEventListener('click',e=>{if(e.target.closest('#newFromReport')){snap();newGame();S.blind=true;render();window.scrollTo({top:0,behavior:'smooth'});return}const rb=e.target.closest('[data-reset]');if(!rb)return;const pr=rb.dataset.reset;if(ARM===pr){resetHist(pr);ARM=null}else ARM=pr;renderAdvice()});
 applyLook();
 
 
-// ---------- Partita live (sincronizzazione tramite ntfy.sh) ----------
-let NTFY='https://ntfy.sh';try{NTFY=localStorage.getItem('yatzy-ntfy')||NTFY}catch(e){}
-const LV={es:null,seen:new Set(),pl:{},res:{},games:{},st:'off',last:0,timer:null,pending:null,maxG:0};
-const mulberry=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
-function rollDie(i){if(S.live&&S.live.same&&S.live.seed){const r=mulberry(S.live.seed*1000003+turnNo()*997+(S.roll+1)*101+i*7);r();return 1+Math.floor(r()*6)}return 1+Math.floor(Math.random()*6)}
-const topic=()=>'consigliere-yatzy-'+S.live.code.toLowerCase();
-const okP=p=>PROFS.includes(p);
-const num=(x,d=0)=>Number.isFinite(+x)?+x:d;
-function liveResult(){const tot=total(),lost=S.lost,luck=tot-E0()+lost;return{tot,voto:voto(lost),luck:+luck.toFixed(1),lost:+lost.toFixed(1)}}
-function liveState(){const st=state(),done=st.mask===V.full;return{k:'state',p:S.prof,g:S.live.g,v:V.id,sc:S.scores,tot:total(),up:st.upRaw,turn:Math.min(V.turns,turnNo()),roll:S.roll,dice:S.dice,done,res:done?liveResult():null,t:Date.now()}}
-function pub(d){return fetch(NTFY+'/'+topic(),{method:'POST',body:JSON.stringify(d)}).then(r=>{if(!r.ok)throw new Error(r.status);setSt('on')}).catch(()=>setSt('err'))}
-function livePush(now){if(!S.live||!S.live.g||!S.prof)return;const sig=JSON.stringify([S.scores,S.roll,S.dice,S.live.g]);if(sig===LV.sig&&!now)return;LV.sig=sig;LV.pending=true;const wait=now?0:Math.max(0,2500-(Date.now()-LV.last));clearTimeout(LV.timer);LV.timer=setTimeout(()=>{if(!LV.pending)return;LV.pending=false;LV.last=Date.now();pub(liveState())},wait)}
-function setSt(x){LV.st=x;const pl=$('livePill');if(!pl)return;pl.className='pill'+(x==='on'?' on':x==='err'?' err':'');pl.lastChild.textContent=x==='on'?'Connesso':x==='err'?'Connessione assente: la partita continua, si risincronizza da sola':'Connessione…'}
-function onMsg(m){
-  if(!m||m.event!=='message'||LV.seen.has(m.id))return;LV.seen.add(m.id);
-  let d;try{d=JSON.parse(m.message)}catch(e){return}
-  if(!d||typeof d!=='object')return;
-  if(d.k==='game'){const g=num(d.g);if(g<1)return;LV.games[g]={same:!!d.same,seed:num(d.seed),by:okP(d.by)?d.by:'',v:YZ.VARIANTS[d.v]?d.v:'casa'};
-    if(g>LV.maxG)LV.maxG=g;
-    if(S.live&&(!S.live.g||g>S.live.g)){const st=state();const mine=st.mask===32767||!inGame();
-      if(!S.live.g||mine){startLiveGame(g)}else S.live.offer=g}
-  } else if(d.k==='state'&&okP(d.p)){const g=num(d.g);
-    const sc=Array.isArray(d.sc)&&d.sc.length<=20?d.sc.map(x=>x===null?null:num(x)):[];
-    const o={p:d.p,g,sc,tot:num(d.tot),up:num(d.up),turn:num(d.turn,1),roll:num(d.roll),dice:Array.isArray(d.dice)?d.dice.slice(0,5).map(x=>Math.min(6,Math.max(0,num(x)))):[0,0,0,0,0],done:!!d.done,t:num(d.t)};
-    const k=d.p+'|'+g;if(!LV.pl[k]||LV.pl[k].t<=o.t)LV.pl[k]=o;
-    if(o.done&&d.res){(LV.res[g]=LV.res[g]||{})[d.p]={tot:num(d.res.tot),voto:num(d.res.voto),luck:num(d.res.luck),lost:num(d.res.lost)}}
+// ---------- Account, Supabase Realtime e multiplayer ----------
+const CLOUD={ready:false,profile:null,game:null,stop:null,signature:'',sending:false,loading:false,reloadRequested:false,loadedKey:'',authMode:'signin',adminUsers:[],resetLink:''};
+const LV={pl:{},results:{},st:'off'};
+let YatzyCloudError='';
+try{YatzyCloud.init(window.YATZY_SUPABASE_CONFIG);CLOUD.ready=true}catch(e){YatzyCloudError=e.message||String(e)}
+const escHtml=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const errText=e=>e?.message||String(e);
+function setSt(x){const pl=$('livePill');if(!pl)return;pl.className='pill'+(x==='on'?' on':x==='err'?' err':'');pl.lastChild.textContent=x==='on'?'Connesso':x==='err'?'Connessione non riuscita':'Connessione…'}
+function roomIsLive(){return !!(CLOUD.game&&S.live?.id)}
+const rollDie=()=>1+Math.floor(Math.random()*6);
+function canAct(){if(!S.live)return true;if(CLOUD.rolling||!CLOUD.profile||!CLOUD.game||CLOUD.game.status!=='active')return false;if(CLOUD.game.free_play)return true;return CLOUD.game.settings?.active_user_id===CLOUD.profile.id}
+
+function openAccount(){
+  if(!CLOUD.ready){$('pan').innerHTML=`<div class="ph"><h2 id="setT">Account Supabase</h2><button class="xbtn" id="setX">Chiudi</button></div><p class="ban">${escHtml(YatzyCloudError||'Impossibile inizializzare Supabase.')}</p><p class="note">Controlla la rete e la configurazione pubblica in supabase-config.js.</p>`;$('sheet').classList.add('open');return}
+  if(!CLOUD.profile){
+    const signup=CLOUD.authMode==='signup';
+    $('pan').innerHTML=`<div class="ph"><h2 id="setT">Account Consigliere</h2><button class="xbtn" id="setX">Chiudi</button></div>
+      <p class="note">Account e password sono gestiti da Supabase Auth. Il gioco non salva né può leggere la tua password.</p>
+      <div class="ch"><button data-auth-mode="signin" aria-pressed="${!signup}">Accedi</button><button data-auth-mode="signup" aria-pressed="${signup}">Crea account</button></div>
+      <form id="authForm"><label class="opt"><b>Email</b><input class="inp" style="width:min(100%,32ch);text-transform:none;letter-spacing:normal" type="email" name="email" autocomplete="email" required></label>
+      ${signup?'<label class="opt"><b>Username</b><input class="inp" style="width:min(100%,24ch);text-transform:none;letter-spacing:normal" name="username" minlength="2" maxlength="24" autocomplete="username" required></label>':''}
+      <label class="opt"><b>Password</b><input class="inp" style="width:min(100%,32ch);text-transform:none;letter-spacing:normal" type="password" name="password" minlength="8" autocomplete="${signup?'new-password':'current-password'}" required></label>
+      <button class="tbtn" type="submit">${signup?'Crea account':'Accedi'}</button><p class="note" id="authMsg" aria-live="polite"></p></form>`;
+  }else{
+    $('pan').innerHTML=`<div class="ph"><h2 id="setT">Il tuo profilo</h2><button class="xbtn" id="setX">Chiudi</button></div>
+      <p class="note">Accesso come <strong>${escHtml(CLOUD.profile.username)}</strong>${CLOUD.profile.is_admin?' · amministratore':''}</p>
+      <div class="ltools"><button class="tbtn" id="signOutBtn">Esci</button><button class="tbtn" id="passToggle">Cambia password</button>${CLOUD.profile.is_admin?'<button class="tbtn" id="adminBtn">Gestione account</button>':''}</div>
+      <form id="passForm" hidden><label class="opt"><b>Nuova password</b><input class="inp" style="width:min(100%,32ch);text-transform:none;letter-spacing:normal" type="password" name="password" minlength="8" autocomplete="new-password" required></label><button class="tbtn">Aggiorna password</button><p id="passMsg" class="note" aria-live="polite"></p></form>
+      <h3>Storico online</h3><div id="cloudHistory"><p class="note">Caricamento…</p></div>`;
+    YatzyCloud.history(20).then(rows=>{const el=$('cloudHistory');if(!el)return;el.innerHTML=rows.length?`<div class="scroll"><table><thead><tr><th>Data</th><th>Variante</th><th>Partita</th><th>Punti</th><th>Voto</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${new Date(r.created_at).toLocaleDateString('it-IT')}</td><td>${escHtml(r.variant)}</td><td>${r.game_no}</td><td>${escHtml(r.result?.tot??'—')}</td><td>${escHtml(r.result?.voto??'—')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note">Ancora nessuna partita online conclusa.</p>'}).catch(e=>{const el=$('cloudHistory');if(el)el.textContent=errText(e)});
   }
-  renderLive();
+  $('sheet').classList.add('open');
 }
-async function startLiveGame(g){const G=LV.games[g]||{};if(G.v&&G.v!==V.id)await setVariant(G.v);S.live.g=g;S.live.same=!!G.same;S.live.seed=G.seed||0;S.live.offer=null;newGame();S.blind=true;S.train=false;render();livePush(true)}
-function connect(){
-  if(LV.es){LV.es.close();LV.es=null}LV.seen=new Set();LV.pl={};LV.res={};LV.games={};LV.maxG=0;setSt('conn');
-  try{const es=new EventSource(NTFY+'/'+topic()+'/sse?since=all');LV.es=es;
-    es.onopen=()=>setSt('on');es.onerror=()=>setSt('err');
-    es.onmessage=e=>{try{onMsg(JSON.parse(e.data))}catch(x){}};
-  }catch(e){setSt('err')}
-  // se dopo 6 s nessuna partita è annunciata, chi ha creato la stanza la riannuncia
-  setTimeout(()=>{if(S.live&&S.live.host&&!LV.maxG)pub({k:'game',g:S.live.g||1,same:!!S.live.same,seed:S.live.seed||0,by:S.prof,v:V.id})},6000);
+async function showAdmin(){
+  $('pan').innerHTML=`<div class="ph"><h2 id="setT">Gestione account</h2><button class="xbtn" id="setX">Chiudi</button></div><p class="note">Puoi inviare un link temporaneo di reimpostazione o disattivare un account. Le password non sono visibili né modificabili in chiaro.</p><div id="adminList">Caricamento…</div>`;
+  try{const data=await YatzyCloud.admin('list');CLOUD.adminUsers=data.users||[];renderAdmin()}catch(e){const el=$('adminList');if(el)el.textContent=errText(e)}
 }
-const CODEA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const newCode=()=>Array.from({length:5},()=>CODEA[Math.floor(Math.random()*CODEA.length)]).join('');
-function createRoom(same){const code=newCode(),seed=Math.floor(Math.random()*1e9);S.live={code,g:0,same,seed,host:true};connect();
-  pub({k:'game',g:1,same,seed,by:S.prof,v:V.id}).then(()=>{});S.live.g=1;LV.games[1]={same,seed,v:V.id};LV.maxG=1;newGame();S.blind=true;S.train=false;try{history.replaceState(null,'','#stanza-'+code)}catch(e){location.hash='stanza-'+code}render();livePush(true)}
-function joinRoom(code){S.live={code:code.toUpperCase(),g:0};connect();try{history.replaceState(null,'','#stanza-'+S.live.code)}catch(e){}render()}
-function leaveRoom(){if(LV.es)LV.es.close();LV.es=null;S.live=null;setSt('off');try{history.replaceState(null,'',location.pathname)}catch(e){location.hash=''}render()}
+function renderAdmin(){const el=$('adminList');if(!el)return;el.innerHTML=CLOUD.adminUsers.map(u=>`<div class="opt"><b>${escHtml(u.username)}${u.is_admin?' · admin':''}</b><p>${escHtml(u.email||'Email non disponibile')} · ${u.disabled?'disattivato':'attivo'}</p><div class="ch"><button data-admin-action="reset" data-user="${escHtml(u.username)}">Crea link reset</button><button data-admin-action="${u.disabled?'enable':'disable'}" data-user="${escHtml(u.username)}">${u.disabled?'Riattiva':'Disattiva'}</button></div></div>`).join('')+(CLOUD.resetLink?`<div class="opt"><b>Link temporaneo di reset</b><p>Copialo e invialo direttamente alla persona interessata. È utilizzabile una sola volta e scade secondo la configurazione Auth del progetto.</p><input id="resetUrl" class="inp" style="width:100%;text-transform:none;letter-spacing:normal" readonly value="${escHtml(CLOUD.resetLink)}"><button class="tbtn" id="copyReset">Copia link</button></div>`:'');}
+function roomScorecard(){return{scores:S.scores.slice(),extra:S.extra||0,lost:S.lost||0,moves:S.moves||0,log:S.log||[],turns:S.turns||[],gid:S.gid}}
+function roomLiveState(){return{variant:V.id,dice:S.dice.slice(),held:S.held.slice(),roll:S.roll,turn:turnNo(),updated_at:new Date().toISOString()}}
+function liveResult(){const tot=total(),lost=S.lost||0,luck=tot-E0()+lost;return{tot,voto:voto(lost),luck:+luck.toFixed(1),lost:+lost.toFixed(1),variant:V.id}}
+function livePush(){
+  if(!CLOUD.ready||!roomIsLive()||!CLOUD.profile||CLOUD.loading||!canAct())return;
+  const done=state().mask===V.full,card=roomScorecard(),live=roomLiveState(),result=done?liveResult():null;
+  const signature=JSON.stringify([CLOUD.game.current_game_no,card,live,result]);if(signature===CLOUD.signature||CLOUD.sending)return;
+  CLOUD.signature=signature;CLOUD.sending=true;
+  YatzyCloud.saveMyState(S.live.id,card,live,result).then(async()=>{setSt('on');await syncCloudRoom(false)}).catch(e=>{CLOUD.signature='';setSt('err');console.warn('Supabase update failed:',errText(e))}).finally(()=>{CLOUD.sending=false});
+}
+function connectCloudRoom(id){if(CLOUD.stop){CLOUD.stop();CLOUD.stop=null}CLOUD.signature='';CLOUD.stop=YatzyCloud.watchRoom(id,()=>syncCloudRoom(false));setSt('conn');syncCloudRoom(true)}
+async function syncCloudRoom(loadMine){
+  if(!S.live?.id||!CLOUD.ready)return;if(CLOUD.loading){CLOUD.reloadRequested=true;return}CLOUD.loading=true;
+  try{
+    const snap=await YatzyCloud.roomSnapshot(S.live.id),g=snap.game;CLOUD.game=g;
+    S.live={id:g.id,code:g.code,g:g.current_game_no,same:g.same_dice,seed:0,freePlay:g.free_play,seriesSize:g.series_size,host:g.created_by===CLOUD.profile?.id};
+    if(g.variant!==V.id)await setVariant(g.variant,true);
+    LV.pl={};LV.results={};
+    for(const p of snap.players||[]){
+      const sc=p.scorecard||{},ls=p.live_state||{};LV.pl[p.user_id]={id:p.user_id,p:p.display_name,seat:p.seat,sc:Array.isArray(sc.scores)?sc.scores:Array(V.nc).fill(null),log:Array.isArray(sc.log)?sc.log:[],extra:Number(sc.extra||0),tot:Array.isArray(sc.scores)?sc.scores.reduce((a,x)=>a+(Number(x)||0),0)+Number(sc.extra||0):0,up:0,turn:0,roll:Number(ls.roll||0),dice:Array.isArray(ls.dice)?ls.dice:[],held:Array.isArray(ls.held)?ls.held:[],done:!!p.result,t:Date.parse(p.joined_at)||0,result:p.result};
+      if(p.user_id===CLOUD.profile?.id){const key=g.id+'|'+p.user_id+'|'+g.current_game_no;
+        if(loadMine||CLOUD.loadedKey!==key){S.scores=Array.isArray(sc.scores)?sc.scores:Array(V.nc).fill(null);S.extra=Number(sc.extra||0);S.lost=Number(sc.lost||0);S.moves=Number(sc.moves||0);S.log=Array.isArray(sc.log)?sc.log:[];S.turns=Array.isArray(sc.turns)?sc.turns:[];S.gid=sc.gid||Date.now();S.dice=Array.isArray(ls.dice)?ls.dice:Array(V.nd).fill(0);S.held=Array.isArray(ls.held)?ls.held:Array(V.nd).fill(0);S.roll=Number(ls.roll||0);S.prof=CLOUD.profile.username;S.blind=true;CLOUD.loadedKey=key;}
+      }
+    }
+    for(const r of snap.results||[]){const result=r.result||{};(LV.results[r.game_no]=LV.results[r.game_no]||{})[r.user_id]={...result,p:LV.pl[r.user_id]?.p||r.user_id};}
+    const mine=(snap.players||[]).find(p=>p.user_id===CLOUD.profile?.id);if(!mine)throw new Error('Il tuo account non risulta tra i partecipanti.');
+    setSt(g.status==='active'?'on':g.status==='finished'?'on':'conn');Tkey='';render();
+  }catch(e){setSt('err');console.warn('Room refresh failed:',errText(e))}finally{CLOUD.loading=false;if(CLOUD.reloadRequested){CLOUD.reloadRequested=false;syncCloudRoom(false)}else if(S.live?.id)setTimeout(()=>livePush(),0)}
+}
+async function restoreCloud(){
+  if(!CLOUD.ready)return;
+  try{const s=await YatzyCloud.session();if(s){CLOUD.profile=await YatzyCloud.profile();S.prof=CLOUD.profile.username;$('accountBtn').textContent=CLOUD.profile.username;}
+    if(S.live?.id&&CLOUD.profile)connectCloudRoom(S.live.id);
+    else if(location.hash.match(/^#stanza-[A-Z0-9]{5,8}$/i)&&CLOUD.profile)setTimeout(()=>joinRoom(location.hash.slice(8)),100);
+  }catch(e){console.warn('Session restore:',errText(e))}
+  YatzyCloud.client.auth.onAuthStateChange((_event,session)=>{if(!session){CLOUD.profile=null;$('accountBtn').textContent='Accedi / profilo';return}setTimeout(async()=>{try{CLOUD.profile=await YatzyCloud.profile();S.prof=CLOUD.profile.username;$('accountBtn').textContent=CLOUD.profile.username;render();if(S.live?.id)connectCloudRoom(S.live.id)}catch(e){console.warn(errText(e))}},0)});
+}
+async function createRoom(same,free,series){
+  try{newGame();S.blind=true;S.train=false;S.prof=CLOUD.profile.username;
+    const game=await YatzyCloud.createRoom({variant:V.id,freePlay:free,sameDice:same,seriesSize:series});
+    S.live={id:game.id,code:game.code,g:game.current_game_no,same:game.same_dice,seed:0,freePlay:game.free_play,seriesSize:game.series_size,host:true};
+    history.replaceState(null,'','#stanza-'+game.code);connectCloudRoom(game.id);render();
+  }catch(e){alert('Non riesco a creare la stanza: '+errText(e))}
+}
+async function joinRoom(code){
+  if(!CLOUD.profile){openAccount();return}
+  try{const game=await YatzyCloud.joinRoom(code);S.live={id:game.id,code:game.code,g:game.current_game_no,same:game.same_dice,seed:0,freePlay:game.free_play,seriesSize:game.series_size};S.prof=CLOUD.profile.username;S.blind=true;S.train=false;history.replaceState(null,'','#stanza-'+game.code);connectCloudRoom(game.id);render();}
+  catch(e){alert('Non riesco a entrare nella stanza: '+errText(e))}
+}
+function leaveRoom(){if(CLOUD.stop)CLOUD.stop();CLOUD.stop=null;CLOUD.game=null;CLOUD.signature='';CLOUD.loadedKey='';S.live=null;setSt('off');history.replaceState(null,'',location.pathname);render()}
 function openLive(code){
-  const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  $('pan').innerHTML=`<div class="ph"><h2 id="setT">Partita live</h2><button class="xbtn" id="setX">Chiudi</button></div>
-  <p class="note">Ognuno gioca dal suo telefono, nello stesso momento, senza consigli. Vedete in diretta i blocchetti degli altri; a fine partita classifica con voto e fortuna, poi si passa alla prossima della serie.</p>
-  ${window.top!==window.self?'<p class="ban">Qui dentro Claude la partita live non può collegarsi: aprila dal sito su GitHub Pages.</p>':''}
-  <h3>1. Chi sei?</h3><div class="profs">${PROFS.map(pr=>`<button data-lprof="${pr}" aria-pressed="${S.prof===pr}"><b>${pr}</b></button>`).join('')}</div>
-  <h3>2. Crea una stanza…</h3><div class="opt"><b>Stessi dadi per tutti</b><p>Ognuno riceve la stessa sequenza di lanci: vince chi gioca meglio, non chi è più fortunato.</p><button class="sw" id="lSame" aria-pressed="${!!LV.same}" aria-label="Stessi dadi per tutti"></button></div>
-  <div class="ltools"><button class="tbtn" id="lCreate"${S.prof?'':' disabled'}>Crea stanza</button></div>
-  <h3>…oppure entra con il codice</h3><div class="ltools"><input class="inp" id="lCode" maxlength="8" autocomplete="off" value="${esc(code||'')}" placeholder="CODICE" aria-label="Codice stanza"><button class="tbtn" id="lJoin"${S.prof?'':' disabled'}>Entra</button></div>
-  ${S.prof?'':'<p class="note">Scegli prima chi sei.</p>'}`;
+  $('pan').innerHTML=`<div class="ph"><h2 id="setT">Partita online</h2><button class="xbtn" id="setX">Chiudi</button></div>
+    <p class="note">Profili persistenti, stato in tempo reale e una scheda indipendente per ogni giocatore. In modalità a turni la mossa passa al giocatore successivo dopo ogni casella; in modalità libera ognuno gioca quando vuole.</p>
+    ${!CLOUD.profile?`<div class="ban">Per creare o raggiungere una stanza devi accedere con il tuo account Supabase. <button class="lnk" id="openAuthFromRoom">Accedi o crea account</button></div>`:`<p class="note">Sei connesso come <strong>${escHtml(CLOUD.profile.username)}</strong>.</p>
+    <h3>Crea una stanza</h3><div class="opt"><b>Modalità</b><div class="ch"><button data-mode="turns" aria-pressed="true">A turni</button><button data-mode="free" aria-pressed="false">Libera</button></div></div>
+    <div class="opt"><b>Partite nella serie</b><div class="ch"><button data-series="3" aria-pressed="true">3</button><button data-series="5" aria-pressed="false">5</button><button data-series="7" aria-pressed="false">7</button><button data-series="custom" aria-pressed="false">Custom</button><input id="seriesCustom" type="number" min="1" max="100" value="3" aria-label="Numero personalizzato di partite" style="width:10ch"></div></div>
+    <div class="opt"><b>Stessi dadi per tutti</b><p>Stessa sequenza per ogni giocatore e partita, per confrontare le scelte.</p><button class="sw" id="lSame" aria-pressed="true" aria-label="Stessi dadi per tutti"></button></div>
+    <div class="ltools"><button class="tbtn" id="lCreate">Crea stanza · variante ${escHtml(V.name)}</button></div>
+    <h3>Entra con il codice</h3><div class="ltools"><input class="inp" id="lCode" maxlength="8" autocomplete="off" value="${escHtml(code||'')}" placeholder="CODICE" aria-label="Codice stanza"><button class="tbtn" id="lJoin">Entra</button></div>`}`;
   $('sheet').classList.add('open');
 }
 function standings(){
-  const rows={};Object.keys(LV.res).forEach(g=>{const R=LV.res[g],ps=Object.keys(R);if(ps.length<2)return;
-    const ord=ps.slice().sort((a,b)=>R[b].tot-R[a].tot);ord.forEach(p=>{const i=ps.filter(q=>R[q].tot>R[p].tot).length;const r=rows[p]=rows[p]||{p,g:0,w:0,pts:0,tot:0,v:0,l:0};r.g++;r.tot+=R[p].tot;r.v+=R[p].voto;r.l+=R[p].luck;
-      const pts=ps.length===2?[2,0]:[3,1,0];r.pts+=pts[i]||0;if(R[p].tot===R[ord[0]].tot)r.w++})});
+  const rows={};Object.values(LV.results||{}).forEach(R=>{const ps=Object.values(R);if(ps.length<2)return;const ord=ps.slice().sort((a,b)=>b.tot-a.tot);ord.forEach((v,i)=>{const r=rows[v.p]=rows[v.p]||{p:v.p,g:0,w:0,pts:0,tot:0,v:0,l:0};r.g++;r.tot+=Number(v.tot)||0;r.v+=Number(v.voto)||0;r.l+=Number(v.luck)||0;r.pts+=ps.length===2?(i===0?2:0):(i===0?3:i===1?1:0);if(v.tot===ord[0].tot)r.w++})});
   return Object.values(rows).sort((a,b)=>b.pts-a.pts||b.tot-a.tot);
 }
 function renderLive(){
-  const sec=$('liveSec');$('liveBtn').setAttribute('aria-pressed',!!S.live);
-  if(!S.live){sec.hidden=true;return}sec.hidden=false;
-  const g=S.live.g||0;$('liveT').innerHTML=`Stanza <span class="code"></span>${g?` · partita ${g}`:''} · ${V.name}${S.live.same?' · stessi dadi':''}`;$('liveT').querySelector('.code').textContent=S.live.code;
-  const ps=PROFS.map(p=>LV.pl[p+'|'+g]).filter(Boolean);$('liveT').title=V.name;
-  if(S.prof&&g&&!ps.some(o=>o.p===S.prof))ps.push({p:S.prof,g,sc:S.scores,tot:total(),up:state().upRaw,turn:turnNo(),roll:S.roll,dice:S.dice,done:state().mask===V.full});
-  const me=ps.find(o=>o.p===S.prof);if(me){me.sc=S.scores;me.tot=total();me.up=state().upRaw;me.turn=Math.min(V.turns,turnNo());me.roll=S.roll;me.dice=S.dice;me.done=state().mask===V.full}
-  if(me&&me.done)(LV.res[g]=LV.res[g]||{})[S.prof]=liveResult();
-  ps.sort((a,b)=>b.tot-a.tot);
-  const allDone=ps.length>1&&ps.every(o=>o.done), R=LV.res[g]||{};
-  $('livePl').innerHTML=ps.map((o,i)=>{const last=o.sc.map((x,j)=>[x,j]).filter(x=>x[0]!==null);
-    const res=allDone&&R[o.p]?`<p>Voto ${R[o.p].voto}/100 · fortuna ${sg(R[o.p].luck)} · persi ${fmt(R[o.p].lost)}</p>`:'';
-    const rk=ps.filter(q=>q.tot>o.tot).length;return `<div class="pc${o.p===S.prof?' me':''}"><h4>${allDone?['1°','2°','3°'][rk]+' ':''}${o.p}<small>${o.done?'finito':`turno ${o.turn}/${V.turns}${o.roll?' · lancio '+o.roll:''}`}</small></h4>
-     <div class="tt2">${o.tot}</div><p>Sopra ${o.up}/${V.upT}${o.up>=V.upT?' · bonus preso':''} · caselle ${last.filter(x=>!hid(x[1])).length}/${V.turns}</p>
-     <div class="upb"><i style="width:${Math.min(100,o.up/V.upT*100)}%"></i></div>
-     ${!o.done&&o.roll?`<div class="md">${o.dice.map(v=>`<span>${dieSVG(v)}</span>`).join('')}</div>`:''}${res}</div>`}).join('')||'<p class="note">In attesa degli altri giocatori…</p>';
-  const ban=[];
-  if(!g)ban.push('In attesa che la stanza annunci la partita…');
-  if(S.live.offer)ban.push(`È partita la partita ${S.live.offer} della serie. <button class="lnk" id="lGo">Unisciti ora</button> (la tua partita in corso viene chiusa)`);
-  if(allDone&&S.prof&&ps[0].tot===(ps.find(o=>o.p===S.prof)||{}).tot)addWin(S.live.code+'|'+g);
-  if(allDone)ban.push(`Partita finita: ${ps.filter(q=>q.tot===ps[0].tot).length>1?'pareggio in testa a':'vince'} <strong>${ps.filter(q=>q.tot===ps[0].tot).map(q=>q.p).join(' e ')}</strong> con ${ps[0].tot}. Premi "Prossima partita della serie" per continuare.`);
-  $('liveBan').innerHTML=ban.map(b=>`<div class="ban">${b}</div>`).join('');
-  const st=standings();
-  $('liveSerie').innerHTML=st.length?`<h3 style="font-size:22px;margin:18px 0 6px">Classifica della serie</h3><div class="scroll"><table><thead><tr><th>Giocatore</th><th>Punti serie</th><th>Vittorie</th><th>Media punti</th><th>Voto medio</th><th>Fortuna media</th></tr></thead><tbody>${st.map(r=>`<tr><td>${r.p}</td><td>${r.pts}</td><td>${r.w}</td><td>${fmt(r.tot/r.g)}</td><td>${Math.round(r.v/r.g)}</td><td>${sg(r.l/r.g)}</td></tr>`).join('')}</tbody></table></div><p class="note">Punti serie: con tre giocatori 3 al primo, 1 al secondo, 0 al terzo; in due 2 al vincitore.</p>`:'';
-  $('liveNext').disabled=!g;
+  const sec=$('liveSec');$('liveBtn').setAttribute('aria-pressed',!!S.live);if(!S.live){sec.hidden=true;return}sec.hidden=false;
+  const g=S.live.g||1,ps=Object.values(LV.pl||{}).sort((a,b)=>a.seat-b.seat),active=CLOUD.game?.settings?.active_user_id;
+  $('liveT').textContent=`Stanza ${S.live.code} · partita ${g}/${S.live.seriesSize||1} · ${V.name}${S.live.same?' · stessi dadi':''}`;
+  $('livePl').innerHTML=ps.map(o=>{const scores=o.sc||[],upper=scores.slice(0,6).reduce((a,x)=>a+(Number(x)||0),0),tot=Number(o.result?.tot??(scores.reduce((a,x)=>a+(Number(x)||0),0)+(o.extra||0)+(upper>=V.upT?V.bonus:0))),done=o.done,r=LV.results?.[g]?.[o.id];
+    const status=done?'partita conclusa':o.id===active?'gioca ora':S.live.freePlay?'gioca liberamente':'in attesa';
+    const last=o.log?.at(-1);return `<div class="pc${o.id===CLOUD.profile?.id?' me':''}${o.id===active?' active':''}"><h4>${escHtml(o.p)}<small>${status}</small></h4><div class="tt2">${tot}</div><p>Caselle completate ${scores.filter(x=>x!==null).length}/${V.turns}${o.roll?' · lancio '+o.roll:''}</p><div class="upb"><i style="width:${Math.min(100,scores.filter(x=>x!==null).length/V.turns*100)}%"></i></div>${o.id===active&&o.roll?`<div class="md">${o.dice.map((v,i)=>`<span class="${o.held[i]?'held':''}">${dieSVG(v)}</span>`).join('')}</div>${last?`<p>Decisione: ${escHtml(last.me||'')}</p>`:''}`:''}${done&&r?`<p>Voto ${escHtml(r.voto??'—')}/100 · fortuna ${escHtml(r.luck??'—')}</p>`:''}</div>`}).join('')||'<p class="note">In attesa degli altri giocatori…</p>';
+  const bans=[];if(CLOUD.game?.status==='waiting')bans.push('Stanza aperta. In attesa che si uniscano gli altri giocatori…');
+  if(CLOUD.game?.status==='active'&&!S.live.freePlay) bans.push(active===CLOUD.profile?.id?'È il tuo turno.':'Turno di '+(ps.find(p=>p.id===active)?.p||'un altro giocatore')+'.');
+  if(CLOUD.game?.status==='finished')bans.push(S.live.g<(S.live.seriesSize||1)?'Partita conclusa. Qualsiasi partecipante può avviare la prossima della serie.':'Serie conclusa.');
+  $('liveBan').innerHTML=bans.map(x=>`<div class="ban">${escHtml(x)}</div>`).join('');
+  const st=standings();$('liveSerie').innerHTML=st.length?`<h3 style="font-size:22px;margin:18px 0 6px">Classifica della serie</h3><div class="scroll"><table><thead><tr><th>Giocatore</th><th>Punti serie</th><th>Vittorie</th><th>Media punti</th><th>Voto medio</th></tr></thead><tbody>${st.map(r=>`<tr><td>${escHtml(r.p)}</td><td>${r.pts}</td><td>${r.w}</td><td>${fmt(r.tot/r.g)}</td><td>${Math.round(r.v/r.g)}</td></tr>`).join('')}</tbody></table></div>`:'';
+  $('liveNext').disabled=!CLOUD.game||CLOUD.game.status!=='finished'||g>=(S.live.seriesSize||1);
 }
-$('liveBtn').addEventListener('click',()=>{if(S.live){renderLive();$('liveSec').scrollIntoView({behavior:'smooth'});return}openLive()});
+$('accountBtn').addEventListener('click',openAccount);
+$('liveBtn').addEventListener('click',()=>S.live?(renderLive(),$('liveSec').scrollIntoView({behavior:'smooth'})):openLive());
 $('liveExit').addEventListener('click',leaveRoom);
-$('liveShare').addEventListener('click',async()=>{const url=location.origin+location.pathname+'#stanza-'+S.live.code;try{await navigator.clipboard.writeText(url);$('liveShare').textContent='Link copiato'}catch(e){$('liveShare').textContent=url}setTimeout(()=>$('liveShare').textContent='Copia link della stanza',4000)});
-$('liveNext').addEventListener('click',()=>{const g=Math.max(LV.maxG,S.live.g||0)+1,seed=Math.floor(Math.random()*1e9);LV.games[g]={same:!!S.live.same,seed,v:V.id};LV.maxG=g;pub({k:'game',g,same:!!S.live.same,seed,by:S.prof,v:V.id});startLiveGame(g)});
-$('liveBan').addEventListener('click',e=>{if(e.target.closest('#lGo')&&S.live.offer)startLiveGame(S.live.offer)});
-$('sheet').addEventListener('click',e=>{
-  const lp=e.target.closest('[data-lprof]');if(lp){S.prof=lp.dataset.lprof;openLive($('lCode')?$('lCode').value:'');return}
-  if(e.target.closest('#lSame')){LV.same=!LV.same;e.target.closest('#lSame').setAttribute('aria-pressed',LV.same);return}
-  if(e.target.closest('#lCreate')&&S.prof){closeSet();createRoom(!!LV.same);return}
-  if(e.target.closest('#lJoin')&&S.prof){const c=($('lCode').value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length<4){$('lCode').focus();return}closeSet();joinRoom(c)}
+$('liveShare').addEventListener('click',async()=>{if(!S.live)return;const url=location.origin+location.pathname+'#stanza-'+S.live.code;try{await navigator.clipboard.writeText(url);$('liveShare').textContent='Link copiato'}catch(e){$('liveShare').textContent=url}setTimeout(()=>$('liveShare').textContent='Copia link della stanza',4000)});
+$('liveNext').addEventListener('click',async()=>{try{const g=await YatzyCloud.startNextMatch(S.live.id);CLOUD.game=g;CLOUD.loadedKey='';CLOUD.signature='';await syncCloudRoom(true)}catch(e){alert(errText(e))}});
+$('sheet').addEventListener('click',async e=>{
+  if(e.target.closest('#openAuthFromRoom')){CLOUD.authMode='signin';openAccount();return}
+  const mode=e.target.closest('[data-auth-mode]');if(mode){CLOUD.authMode=mode.dataset.authMode;openAccount();return}
+  const m=e.target.closest('[data-mode]');if(m){document.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',String(x===m)));return}
+  const ser=e.target.closest('[data-series]');if(ser){document.querySelectorAll('[data-series]').forEach(x=>x.setAttribute('aria-pressed',String(x===ser)));return}
+  if(e.target.closest('#lSame')){const b=e.target.closest('#lSame');b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');return}
+  if(e.target.closest('#lCreate')){const free=document.querySelector('[data-mode][aria-pressed=true]')?.dataset.mode==='free';const choice=document.querySelector('[data-series][aria-pressed=true]')?.dataset.series||'3';const raw=choice==='custom'?Number($('seriesCustom').value):Number(choice);if(!Number.isInteger(raw)||raw<1||raw>100){alert('Scegli una serie da 1 a 100 partite.');return}closeSet();await createRoom($('lSame').getAttribute('aria-pressed')==='true',free,raw);return}
+  if(e.target.closest('#lJoin')){const code=($('lCode').value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(code.length<5){$('lCode').focus();return}closeSet();await joinRoom(code);return}
+  if(e.target.closest('#signOutBtn')){await YatzyCloud.signOut();CLOUD.profile=null;if(CLOUD.stop)CLOUD.stop();S.live=null;S.prof=null;$('accountBtn').textContent='Accedi / profilo';closeSet();render();return}
+  if(e.target.closest('#passToggle')){$('passForm').hidden=!$('passForm').hidden;return}
+  if(e.target.closest('#adminBtn')){await showAdmin();return}
+  const action=e.target.closest('[data-admin-action]');if(action){const username=action.dataset.user;try{const res=await YatzyCloud.admin(action.dataset.adminAction,{username});if(action.dataset.adminAction==='reset')CLOUD.resetLink=res.action_link;CLOUD.adminUsers=(await YatzyCloud.admin('list')).users||[];renderAdmin()}catch(x){alert(errText(x))}return}
+  if(e.target.closest('#copyReset')){try{await navigator.clipboard.writeText($('resetUrl').value);e.target.textContent='Copiato'}catch(x){$('resetUrl').select();document.execCommand('copy')}return}
 });
-{const m=location.hash.match(/^#stanza-([A-Z0-9]{4,8})$/i);if(m){if(S.live&&S.live.code===m[1].toUpperCase()){connect()}else setTimeout(()=>openLive(m[1].toUpperCase()),300)}else if(S.live){connect()}}
+$('sheet').addEventListener('submit',async e=>{
+  if(e.target.id==='authForm'){e.preventDefault();const f=new FormData(e.target),msg=$('authMsg');msg.textContent='Attendi…';try{if(CLOUD.authMode==='signup'){const res=await YatzyCloud.signUp({email:f.get('email'),password:f.get('password'),username:f.get('username')});msg.textContent=res.session?'Account creato.':'Account creato. Controlla l’email per confermare, poi accedi.';if(res.session){CLOUD.profile=await YatzyCloud.profile();S.prof=CLOUD.profile.username;$('accountBtn').textContent=CLOUD.profile.username;closeSet();render()}}else{await YatzyCloud.signIn(f.get('email'),f.get('password'));CLOUD.profile=await YatzyCloud.profile();S.prof=CLOUD.profile.username;$('accountBtn').textContent=CLOUD.profile.username;closeSet();render();if(location.hash.match(/^#stanza-/))joinRoom(location.hash.slice(8))}}catch(x){msg.textContent=errText(x)}}
+  if(e.target.id==='passForm'){e.preventDefault();const msg=$('passMsg');msg.textContent='Aggiornamento…';try{await YatzyCloud.updatePassword(new FormData(e.target).get('password'));e.target.reset();msg.textContent='Password aggiornata tramite Supabase Auth.'}catch(x){msg.textContent=errText(x)}}
+});
+{const m=location.hash.match(/^#stanza-([A-Z0-9]{5,8})$/i);if(m){if(CLOUD.profile)setTimeout(()=>joinRoom(m[1].toUpperCase()),250);else setTimeout(()=>openLive(m[1].toUpperCase()),250)}}
+restoreCloud();
 
 // ---------- varianti, tabelle, regole ----------
 const RULES={
