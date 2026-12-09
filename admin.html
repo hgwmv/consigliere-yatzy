@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Consigliere Yatzy · Admin</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem;color:#222}
+  input{font-size:16px;padding:.4rem;margin:.2rem 0;width:100%;box-sizing:border-box}
+  button{padding:.4rem .7rem;margin:.2rem .2rem .2rem 0;cursor:pointer}
+  table{border-collapse:collapse;width:100%;margin-top:1rem}
+  td,th{border-bottom:1px solid #ddd;padding:.4rem;text-align:left}
+  .msg{margin:.6rem 0;min-height:1.2em}
+  .danger{color:#a00}
+</style>
+</head>
+<body>
+<h1>Admin profili</h1>
+<p>Chiave e URL non vengono salvati nel repository. L'URL del server resta in questo browser; la chiave resta solo in memoria per questa scheda.</p>
+<label>URL del server (Worker)<input id="api" placeholder="https://consigliere-yatzy-api.TUONOME.workers.dev"></label>
+<label>Chiave admin<input id="key" type="password" autocomplete="off"></label>
+<button id="load">Carica profili</button>
+<div class="msg" id="msg" role="status"></div>
+<table id="tbl" hidden>
+  <thead><tr><th>Profilo</th><th>Password</th><th>Partite</th><th>Azioni</th></tr></thead>
+  <tbody></tbody>
+</table>
+<script>
+const $ = id => document.getElementById(id);
+$('api').value = localStorage.getItem('yatzy-api-url') || '';
+
+async function admin(action, name) {
+  const base = $('api').value.trim().replace(/\/$/, '');
+  localStorage.setItem('yatzy-api-url', base);
+  const r = await fetch(base + '/api/admin', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ key: $('key').value, action, name })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Errore ' + r.status);
+  return j;
+}
+
+function say(text, bad) {
+  $('msg').textContent = text;
+  $('msg').className = 'msg' + (bad ? ' danger' : '');
+}
+
+function render(profiles) {
+  const tb = document.querySelector('#tbl tbody');
+  tb.textContent = '';
+  for (const p of profiles) {
+    const tr = document.createElement('tr');
+    const cells = [p.name, p.password ? p.password : '— nessuna —', p.partite];
+    for (const c of cells) {
+      const td = document.createElement('td');
+      td.textContent = c;
+      tr.appendChild(td);
+    }
+    const td = document.createElement('td');
+    const clr = document.createElement('button');
+    clr.textContent = 'Rimuovi password';
+    clr.onclick = () => run('clearPassword', p.name, 'Password rimossa per ' + p.name);
+    const rst = document.createElement('button');
+    rst.textContent = 'Azzera storico';
+    rst.onclick = () => {
+      if (confirm('Azzerare storico, vittorie e record di ' + p.name + '?')) run('reset', p.name, 'Storico di ' + p.name + ' azzerato');
+    };
+    td.append(clr, rst);
+    tr.appendChild(td);
+    tb.appendChild(tr);
+  }
+  $('tbl').hidden = false;
+}
+
+async function reload() {
+  const j = await admin('list');
+  render(j.profiles);
+}
+
+async function run(action, name, ok) {
+  try {
+    await admin(action, name);
+    say(ok);
+    await reload();
+  } catch (e) {
+    say(e.message, true);
+  }
+}
+
+$('load').onclick = async () => {
+  try {
+    await reload();
+    say('Profili caricati.');
+  } catch (e) {
+    say(e.message, true);
+  }
+};
+</script>
+</body>
+</html>
