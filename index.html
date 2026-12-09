@@ -32,7 +32,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
 .top h1{font-size:clamp(32px,6vw,46px)}
 .top p{margin:0;opacity:.8;font-size:14px}
-.dice{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(8px,2vw,18px);margin:22px auto 10px;max-width:560px}
+.tbtns{display:flex;gap:8px;flex-wrap:wrap}
+.dice{display:grid;grid-template-columns:repeat(var(--nd,5),minmax(0,1fr));gap:clamp(8px,2vw,18px);margin:22px auto 10px;max-width:560px}
 .die{aspect-ratio:1;border:0;padding:0;background:none;position:relative;transition:transform .18s}
 .die svg{width:100%;height:100%;display:block;filter:drop-shadow(0 6px 6px rgba(0,0,0,.35))}
 .die.held{transform:translateY(-8px)}
@@ -55,7 +56,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 </style>
 <header class="tray band" id="trayband">
  <div class="wrap">
-  <div class="top"><h1>Consigliere Yatzy</h1><p>Strategia ottimale esatta · regole di casa</p><button class="btn" id="setBtn" aria-haspopup="dialog">Impostazioni</button></div>
+  <div class="top"><h1>Consigliere Yatzy</h1><p id="varLine">Strategia ottimale · regole di casa</p><div class="tbtns"><button class="btn" id="varBtn" aria-haspopup="dialog">Variante</button><button class="btn" id="rulesBtn" aria-haspopup="dialog">Regole</button><button class="btn" id="setBtn" aria-haspopup="dialog">Impostazioni</button></div></div>
   <div class="dice" id="dice"></div>
   <div class="ctrl">
    <div class="rolls" id="rolls" aria-label="lanci fatti"></div>
@@ -160,10 +161,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <section class="band">
  <div class="wrap">
   <div class="card">
-   <div><h3>Sopra</h3><div id="up"></div><div class="sum"><span>Totale sopra <small id="upNeed"></small></span><span id="upT">0</span></div><div class="sum"><span>Bonus (≥ 63)</span><span id="bon">0</span></div></div>
-   <div><h3>Sotto</h3><div id="lo"></div><div class="sum tot"><span>Totale</span><span id="tot">0</span></div></div>
+   <div><h3>Sopra</h3><div id="up"></div><div class="sum"><span>Totale sopra <small id="upNeed"></small></span><span id="upT">0</span></div><div class="sum"><span id="bonL">Bonus (≥ 63)</span><span id="bon">0</span></div></div>
+   <div><h3>Sotto</h3><div id="lo"></div><div class="sum" id="exRow" hidden><span>Bonus Yahtzee</span><span id="exT">0</span></div><div class="sum tot"><span>Totale</span><span id="tot">0</span></div></div>
   </div>
-  <div class="tools"><button class="tbtn" id="undo">Annulla ultima mossa</button><button class="tbtn" id="newg">Nuova partita</button><span id="lost" style="align-self:center;color:var(--mute);font-size:15px"></span></div>
+  <div class="tools"><button class="tbtn" id="undo">Annulla ultima mossa</button><button class="tbtn" id="newg">Nuova partita</button><button class="tbtn" id="lbBtn">Classifiche e trofei</button><span id="lost" style="align-self:center;color:var(--mute);font-size:15px"></span></div>
  </div>
 </section>
 
@@ -185,10 +186,13 @@ th{font-size:14px;color:var(--mute);font-weight:500}
 <section class="stats band">
  <div class="wrap">
   <h2>Cosa dicono 1.000.000 di partite giocate in modo ottimale</h2>
-  <p class="note">La strategia massimizza il punteggio medio. Regole: bonus 35 a 63, tris e poker sommano tutti i dadi, full 25, scale 30 e 40, coppie contate sui soli dadi della coppia, seconda Yatzy da 100 in Chance solo con la prima da 50.</p>
+  <div class="ch" id="stTabs" role="tablist"></div>
+  <p class="note" id="stNote"></p>
   <div class="kpi" id="kpi"></div>
+  <div class="fig dist" id="stDist"></div>
+  <p class="note">Distribuzione dei punteggi finali, a fasce di 5 punti.</p>
   <div class="scroll"><table><thead><tr><th>Casella</th><th>Media punti</th><th>Segnata a zero</th><th>Turno medio</th></tr></thead><tbody id="tb"></tbody></table></div>
-  <p class="note">Il turno medio dice quando la casella viene usata: Chance, Yatzy e Poker restano per ultime perché fanno da cestino, la sezione superiore alta e il full vanno presi presto quando escono.</p>
+  <p class="note">Il turno medio dice quando la casella viene usata: le caselle cestino restano per ultime, quelle alte si prendono presto quando escono.</p>
  </div>
 </section>
 
@@ -218,6 +222,10 @@ th{font-size:14px;color:var(--mute);font-weight:500}
 .profs{display:grid;gap:10px;margin-top:14px}.profs button{display:grid;text-align:left;gap:2px;min-height:64px;padding:12px 16px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
 .profs button b{font:700 26px/1.1 "Barlow Condensed",sans-serif}.profs button span{color:var(--mute);font-size:14px}.profs button[aria-pressed=true]{border:2px solid var(--felt)}
 .lnk{background:none;border:0;color:var(--acc);text-decoration:underline;font-weight:600;min-height:32px;padding:0 4px}
+.rl{padding-left:22px}.rl li{margin:8px 0}
+.lbg{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 18px}.lbo{margin:0;padding-left:22px}.lbo li{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.trs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}.tro{border:1px solid var(--line);border-radius:12px;padding:8px 10px;opacity:.55}.tro.ok{opacity:1;border-color:var(--acc)}.tro b{display:block}.tro span{font-size:13px;color:var(--mute)}.tro em{font-style:normal;font-size:12px;font-weight:600;color:var(--mute)}.tro.ok em{color:var(--good)}
+#stTabs{margin:8px 0 4px}
 .row.pend{outline:2px solid var(--acc);outline-offset:-2px}
 .dice.big{max-width:740px}
 </style>
@@ -225,9 +233,10 @@ th{font-size:14px;color:var(--mute);font-weight:500}
  <div class="pan" id="pan"></div>
 </div>
 <script src="engine.js"></script>
+<script src="stats.js"></script>
 <script>
 {
-const N=YZ.NAMES, $=id=>document.getElementById(id);
+let V=YZ.use('casa'), N=V.names; const $=id=>document.getElementById(id);
 const PIPS={1:[[50,50]],2:[[28,28],[72,72]],3:[[28,28],[50,50],[72,72]],4:[[28,28],[72,28],[28,72],[72,72]],5:[[28,28],[72,28],[50,50],[28,72],[72,72]],6:[[28,26],[72,26],[28,50],[72,50],[28,74],[72,74]]};
 const PDEF={sort:false,confirm:false,preview:true,unhold:false,nAlt:5,sev:'normale',anim:true,dieColor:'avorio',perValue:false,pips:'pallini',felt:'bordeaux',big:false};
 let P=Object.assign({},PDEF);try{Object.assign(P,JSON.parse(localStorage.getItem('yatzy-impostazioni')||'{}'))}catch(e){}
@@ -242,22 +251,26 @@ const dieSVG=(v,force)=>{const [bg,pip]=v&&P.perValue?VCOL[v]:DCOL[P.dieColor]||
 const fmt=x=>x.toLocaleString('it-IT',{minimumFractionDigits:1,maximumFractionDigits:1});
 const fmt2=x=>x.toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2});
 
-let S={scores:Array(15).fill(null),dice:[0,0,0,0,0],held:[0,0,0,0,0],roll:0,train:false,blind:false,edit:false,lost:0,moves:0,fb:null,log:[],turns:[],gid:Date.now()};
+let S={var:'casa',extra:0,scores:Array(15).fill(null),dice:[0,0,0,0,0],held:[0,0,0,0,0],roll:0,train:false,blind:false,edit:false,lost:0,moves:0,fb:null,log:[],turns:[],gid:Date.now()};
 let hist=[], ready=false, T=null, Tkey='';
 try{const s=JSON.parse(localStorage.getItem('yatzy-cons')||'null');if(s&&s.scores)S=Object.assign(S,s,{edit:false})}catch(e){}
+if(!YZ.VARIANTS[S.var])S.var='casa';V=YZ.use(S.var);N=V.names;
+if(S.scores.length!==V.nc||S.dice.length!==V.nd){S.scores=Array(V.nc).fill(null);S.dice=Array(V.nd).fill(0);S.held=Array(V.nd).fill(0);S.roll=0}
 const save=()=>{try{localStorage.setItem('yatzy-cons',JSON.stringify(S))}catch(e){}};
 
-const state=()=>{let mask=0,upRaw=0;S.scores.forEach((v,i)=>{if(v!==null){mask|=1<<i;if(i<6)upRaw+=v}});return{mask,up:Math.min(63,upRaw),upRaw,yf:S.scores[14]===50?1:0}};
-const total=()=>{const st=state();return S.scores.reduce((a,v)=>a+(v||0),0)+(st.upRaw>=63?35:0)};
-const turnT=st=>{const k=st.mask+'|'+st.up+'|'+st.yf;if(k!==Tkey){T=YZ.turn(st);Tkey=k}return T};
+const hid=i=>V.hidden.includes(i);
+const state=()=>{let mask=V.start,upRaw=0;S.scores.forEach((v,i)=>{if(v!==null&&!hid(i)){mask|=1<<i;if(i<6)upRaw+=v}});return{mask,up:Math.min(V.upT,upRaw),upRaw,yf:(V.rule===0||V.rule===3)&&S.scores[14]===50?1:0}};
+const total=()=>{const st=state();return S.scores.reduce((a,v,i)=>a+(hid(i)?0:(v||0)),0)+(st.upRaw>=V.upT?V.bonus:0)+(S.extra||0)};
+const turnT=st=>{const k=V.id+'|'+st.mask+'|'+st.up+'|'+st.yf;if(k!==Tkey){T=YZ.turn(st);Tkey=k}return T};
 const diceOK=()=>S.dice.every(v=>v>0);
 const keepStr=k=>k.length?k.join(' '):'niente';
-const turnNo=()=>S.scores.filter(v=>v!==null).length+1;
+const turnNo=()=>S.scores.filter((v,i)=>v!==null&&!hid(i)).length+1;
+const lowerIdx=()=>Array.from({length:V.nc-6},(_,k)=>k+6).filter(i=>!hid(i));
 
-const ST={"n":1000000,"lo":123,"h":[1,0,0,0,1,0,0,1,1,2,0,3,1,2,1,3,4,1,1,4,5,7,16,12,14,14,12,15,23,23,33,34,36,44,31,39,48,49,57,73,56,84,61,78,63,75,98,108,111,133,148,172,187,247,263,292,286,363,383,406,449,424,448,507,503,535,588,535,542,547,512,554,544,533,542,584,599,657,612,710,717,750,798,792,812,877,979,1004,1022,1068,1214,1124,1344,1470,1568,1666,1849,1979,2301,2445,2707,2987,3216,3404,3679,3854,4113,4188,4487,4366,4220,4040,4144,3929,3706,3582,3550,3447,3480,3528,3729,3806,3956,4118,4143,4456,4536,4727,4936,4899,4978,5048,5173,5091,5197,5291,5122,5214,5429,5515,5743,5965,6330,6762,7224,7670,8198,8490,9202,9667,9679,10048,9764,9625,9681,9300,9012,8712,8607,8478,8571,8664,9075,9317,9591,10204,10496,11293,11720,12607,13127,13650,14128,14789,14934,15249,15265,15258,14738,14129,13602,12590,12041,11111,10105,9079,8243,7228,6395,5866,5372,4914,4742,4608,4477,4535,4506,4758,4697,4802,4627,4415,4364,4334,4121,3994,3705,3504,3398,3345,3354,3292,3489,3504,3707,3782,3912,4357,4531,4809,4924,4995,5209,5397,5423,5474,5404,5172,5179,4852,4580,4311,4076,3777,3378,2981,2652,2371,2006,1773,1376,1205,1029,887,826,698,630,589,622,598,675,627,648,644,613,628,616,677,660,615,603,629,548,617,628,599,631,703,710,767,849,967,1019,1196,1213,1346,1381,1454,1371,1347,1232,1184,1087,938,836,800,767,682,710,675,678,788,750,808,899,939,1010,1077,1147,1139,1178,1251,1326,1351,1257,1232,1161,1083,1039,934,811,710,599,525,392,348,284,225,178,131,108,70,63,37,30,21,14,9,3,5,2,3,1,0,1],"mean":295.79,"med":294.0,"box":[2.04,5.51,9.02,12.56,16.07,19.65,10.8,18.47,22.95,15.04,29.65,34.02,23.6,29.09,19.13],"boxz":[8.8,1.1,0.5,0.3,0.3,0.3,0.1,1.9,2.0,30.9,1.2,14.9,5.6,0.0,61.7],"zeros":[159696,476129,281894,73397,8478,399,7],"upper":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,1,3,2,2,11,15,13,29,51,59,89,132,178,248,350,442,652,823,1063,1321,1585,1851,3044,3335,3640,4694,5135,5266,8122,8153,9921,9993,11281,11186,14629,16154,18254,17457,18110,17972,128176,110302,92243,83178,74682,66666,60723,47985,37765,29625,22024,16142,11825,8044,5563,3775,2406,1483,976,552,301,164,54,33,15,14,8,5,1,2,0,0,0,0,0,0,0,0,0,0,0,0,0],"ny":[596870,311539,81732,9181,644,34],"bonus":80.5,"y50":38.3,"u100":8.3};
-const E0=()=>YZ.ev(0,0,0);
-const pctBelow=x=>{let b=0;ST.h.forEach((c,i)=>{const v=ST.lo+i;if(v<x)b+=c;else if(v===x)b+=c/2});return 100*b/ST.n};
-const pAtLeast=x=>{let b=0;ST.h.forEach((c,i)=>{if(ST.lo+i>=x)b+=c});return b/ST.n};
+let ST=(window.STATS||{})[V.id]||null;
+const E0=()=>YZ.ev(V.start,0,0);
+const pctBelow=x=>{if(!ST)return 50;let b=0;ST.h.forEach((c,i)=>{const v=ST.lo+i;if(v<x)b+=c;else if(v===x)b+=c/2});return 100*b/ST.n};
+const pAtLeast=x=>{if(!ST)return 0;let b=0;ST.h.forEach((c,i)=>{if(ST.lo+i>=x)b+=c});return b/ST.n};
 const voto=l=>Math.max(1,Math.round(100*Math.exp(-l/40)));
 const votoLbl=v=>v>=95?'Da campione':v>=85?'Ottima':v>=70?'Buona':v>=55?'Discreta':v>=40?'Da rivedere':'Molto imprecisa';
 const lucLbl=p=>p>=90?'Molto fortunata':p>=65?'Fortunata':p>=35?'Nella media':p>=10?'Sfortunata':'Molto sfortunata';
@@ -273,14 +286,14 @@ const resetBtn=pr=>`<button class="tbtn" data-reset="${pr}">${ARM===pr?'Tocca di
 let DM=null;
 function reportHTML(){
   const tot=total(),L=S.log,lost=S.lost,e0=E0(),luck=tot-e0+lost,v=voto(lost),lp=pctBelow(e0+luck),sp=pctBelow(tot);
-  const st=state(),zeros=S.scores.filter(x=>x===0).length,isK=e=>(e.k||(e.me.startsWith('Tieni')?'keep':'score'))==='keep';
+  const st=state(),zeros=S.scores.filter((x,i)=>x===0&&!hid(i)).length,isK=e=>(e.k||(e.me.startsWith('Tieni')?'keep':'score'))==='keep';
   const prec=Math.round(100*L.filter(e=>e.loss<0.5).length/L.length), hinted=L.filter(e=>e.h).length;
   DM={tot,clean:Math.round(e0+luck)};
-  saveHist({gid:S.gid,d:new Date().toLocaleDateString('it-IT'),tot,v2:v,luck:+luck.toFixed(1),lost:+lost.toFixed(1),bon:st.upRaw>=63?1:0});
-  const H=histG(),n=H.length,avg=f=>H.reduce((a,r)=>a+f(r),0)/n;
-  const zc=ST.zeros.reduce((a,c,i)=>a+(i<zeros?c:i===zeros?c/2:0),0)/ST.n*100;
-  const uc=ST.upper.reduce((a,c,i)=>a+(i<st.upRaw?c:i===st.upRaw?c/2:0),0)/ST.n*100;
-  const ph=[[1,5],[6,10],[11,15]].map(([a,b])=>L.filter(e=>e.t>=a&&e.t<=b).reduce((x,e)=>x+e.loss,0));
+  saveHist({gid:S.gid,d:new Date().toLocaleDateString('it-IT'),var:V.id,tot,v2:v,luck:+luck.toFixed(1),lost:+lost.toFixed(1),bon:st.upRaw>=V.upT?1:0,zeros,yz:S.scores[V.yz]>0?1:0,c100:V.rule===0&&S.scores[13]===100?1:0,pct:Math.round(sp)});
+  const H=histG().filter(r=>(r.var||'casa')===V.id),n=H.length,avg=f=>H.reduce((a,r)=>a+f(r),0)/n;
+  const zc=!ST?50:ST.zeros.reduce((a,c,i)=>a+(i<zeros?c:i===zeros?c/2:0),0)/ST.n*100;
+  const uc=!ST?50:ST.upper.reduce((a,c,i)=>a+(i<st.upRaw?c:i===st.upRaw?c/2:0),0)/ST.n*100;
+  const tr3=Math.round(V.turns/3),PH=[[1,tr3],[tr3+1,2*tr3],[2*tr3+1,V.turns]];const ph=PH.map(([a,b])=>L.filter(e=>e.t>=a&&e.t<=b).reduce((x,e)=>x+e.loss,0));
   const ty=[['Dadi tenuti al 1° lancio',e=>isK(e)&&e.r===1],['Dadi tenuti al 2° lancio',e=>isK(e)&&e.r===2],['Scelta della casella',e=>!isK(e)]].map(([l,f])=>{const m=L.filter(f);return[l,m.length,m.reduce((x,e)=>x+e.loss,0),m.filter(e=>e.loss>=1.5).length]});
   const T=(S.turns||[]).slice().sort((a,b)=>a.t-b.t), mx=Math.max(10,...T.map(t=>Math.abs(t.luck)));
   const bestT=T.length?T.reduce((a,b)=>b.luck>a.luck?b:a):null, worstT=T.length?T.reduce((a,b)=>b.luck<a.luck?b:a):null;
@@ -291,24 +304,24 @@ function reportHTML(){
    <div><p class="kicker">Punteggio</p><b class="vbig">${tot}</b><p>meglio del ${Math.round(sp)}% delle partite di un giocatore perfetto</p></div></div>
   <p class="eq">${fmt(e0)} attesi all'inizio <span class="g">${sg(luck)} fortuna</span> <span class="r">−${fmt(lost)} errori</span> = <strong>${tot}</strong></p>
   ${hinted?`<p class="note">${hinted} mosse sono state fatte con i consigli visibili: il voto conta anche quelle.</p>`:''}
-  <h3>Dove si colloca la partita</h3>
-  <div class="fig dist" id="dist"></div>
+  ${ST?`<h3>Dove si colloca la partita</h3>
+  <div class="fig dist" id="dist"></div>`:''}
   <p class="note">Barre: 1.000.000 di partite giocate in modo perfetto. Linea scura: il tuo punteggio. Linea gialla: quanto avresti fatto in media con la stessa fortuna e zero errori (${DM.clean}). Un giocatore perfetto fa almeno ${tot} punti ${oneIn(pAtLeast(tot))}.</p>
   <h3>Fortuna ed errori turno per turno</h3>
   <div class="tt">${T.map(t=>`<div class="tr"><span>${t.t}</span><span class="tn">${N[t.c]} <em>${t.pts}</em></span><span class="lb"><i style="${t.luck>=0?'left:50%':'right:50%'};width:${Math.abs(t.luck)/mx*50}%;background:${t.luck>=0?'var(--good)':'var(--bad)'}"></i></span><span class="lv">${sg(t.luck)}</span><span class="ls">${t.loss>=0.05?'−'+fmt(t.loss):''}</span></div>`).join('')}</div>
   <p class="note">Barra: fortuna del turno (dadi migliori o peggiori del previsto, in punti attesi). A destra: punti persi per errori nel turno.${bestT?` Turno più fortunato: ${bestT.t} (${sg(bestT.luck)}), più sfortunato: ${worstT.t} (${sg(worstT.luck)}).`:''}</p>
   <h3>Dove perdi punti</h3>
-  <div class="scroll"><table><thead><tr><th>Fase</th><th>Punti persi</th></tr></thead><tbody>${['Turni 1–5','Turni 6–10','Turni 11–15'].map((l,i)=>`<tr><td>${l}</td><td>${fmt2(ph[i])}</td></tr>`).join('')}</tbody></table></div>
+  <div class="scroll"><table><thead><tr><th>Fase</th><th>Punti persi</th></tr></thead><tbody>${PH.map(([a,b])=>`Turni ${a}–${b}`).map((l,i)=>`<tr><td>${l}</td><td>${fmt2(ph[i])}</td></tr>`).join('')}</tbody></table></div>
   <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Decisione</th><th>Mosse</th><th>Punti persi</th><th>Imprecisioni o peggio</th></tr></thead><tbody>${ty.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${fmt2(r[2])}</td><td>${r[3]}</td></tr>`).join('')}</tbody></table></div>
   <p class="note">${lost<0.05?'Nessun punto perso: niente da correggere.':`Il punto debole di questa partita: ${['l\'inizio','la metà','il finale'][worstPh]} e, come tipo di scelta, ${worstTy[0].toLowerCase()}.`}</p>
   <h3>Casella per casella</h3>
-  <div class="scroll"><table><thead><tr><th>Casella</th><th>Tu</th><th>Perfetto, media</th><th>Differenza</th><th>Zero nel perfetto</th></tr></thead><tbody>${S.scores.map((x,i)=>`<tr><td>${N[i]}</td><td>${x??'—'}</td><td>${fmt(ST.box[i])}</td><td style="color:${(x??0)>=ST.box[i]?'var(--good)':'var(--bad)'}">${sg((x??0)-ST.box[i])}</td><td>${fmt(ST.boxz[i])}%</td></tr>`).join('')}</tbody></table></div>
+  <div class="scroll"><table><thead><tr><th>Casella</th><th>Tu</th><th>Perfetto, media</th><th>Differenza</th><th>Zero nel perfetto</th></tr></thead><tbody>${ST?S.scores.map((x,i)=>hid(i)?'':`<tr><td>${N[i]}</td><td>${x??'—'}</td><td>${fmt(ST.box[i])}</td><td style="color:${(x??0)>=ST.box[i]?'var(--good)':'var(--bad)'}">${sg((x??0)-ST.box[i])}</td><td>${fmt(ST.boxz[i])}%</td></tr>`).join(''):''}</tbody></table></div>
   <h3>Curiosità</h3>
   <ul class="cur">
-   <li>Sezione superiore: ${st.upRaw} punti, più del ${Math.round(uc)}% delle partite perfette. Bonus ${st.upRaw>=63?'preso':'mancato'}: il giocatore perfetto lo prende nell'${fmt(ST.bonus)}% dei casi.</li>
-   <li>Caselle a zero: ${zeros}, più del ${Math.round(zc)}% delle partite perfette (media 1,3).</li>
-   <li>Yatzy ${S.scores[14]===50?'segnata':'non segnata'}: il giocatore perfetto la segna nel ${fmt(ST.y50)}% delle partite e usa la Chance da 100 nell'${fmt(ST.u100)}%.</li>
-   <li>Mediana del giocatore perfetto: ${ST.med}; media ${fmt(ST.mean)}.</li>
+${ST?`<li>Sezione superiore: ${st.upRaw} punti, più del ${Math.round(uc)}% delle partite perfette. Bonus ${st.upRaw>=V.upT?'preso':'mancato'}: il giocatore perfetto lo prende nel ${fmt(ST.bonus)}% dei casi.</li>
+   <li>Caselle a zero: ${zeros}, più del ${Math.round(zc)}% delle partite perfette (media ${fmt(ST.zmean)}).</li>
+   <li>${N[V.yz]} ${S.scores[V.yz]>0?'segnata':'non segnata'}: il giocatore perfetto la segna nel ${fmt(ST.y50)}% delle partite${V.rule===0?` e usa la Chance da 100 nel ${fmt(ST.u100)}%`:V.rule===3?`; almeno un bonus Yahtzee nel ${fmt(ST.u100)}%`:''}.</li>
+   <li>Mediana del giocatore perfetto: ${ST.med}; media ${fmt(ST.mean)}.</li>`:'<li>Le statistiche di questa variante sono in arrivo.</li>'}
   </ul>
   ${S.prof?`<h3>Storico di ${S.prof} (${n} ${n===1?'partita':'partite'})</h3>`:''}${n?`
   <div class="kpi"><div><b>${Math.round(avg(r=>r.v2??r.v*10))}</b><span>voto medio /100</span></div><div><b>${fmt(avg(r=>r.tot))}</b><span>punteggio medio</span></div><div><b>${sg(avg(r=>r.luck))}</b><span>fortuna media</span></div><div><b>${fmt(avg(r=>r.lost))}</b><span>punti persi a partita</span></div><div><b>${Math.max(...H.map(r=>r.tot))}</b><span>record</span></div></div>
@@ -317,10 +330,10 @@ function reportHTML(){
   </div>`;
 }
 function drawDist(){
-  const f=$('dist');if(!f||!DM)return;const W=f.clientWidth,H=f.clientHeight,pl=8,pr=8,pt=26,pb=26,x0=120,x1=465,bw=5;
+  const f=$('dist');if(!f||!DM||!ST)return;const W=f.clientWidth,H=f.clientHeight,pl=8,pr=8,pt=26,pb=26,bw=5,x0=Math.floor(ST.p01/10)*10,x1=Math.ceil((ST.lo+ST.h.length)/10)*10;
   const bins=[];for(let a=x0;a<x1;a+=bw){let c=0;for(let v=a;v<a+bw;v++){const i=v-ST.lo;if(i>=0&&i<ST.h.length)c+=ST.h[i]}bins.push(c)}
   const m=Math.max(...bins),X=v=>pl+(v-x0)/(x1-x0)*(W-pl-pr),Y=c=>H-pb-c/m*(H-pb-pt);
-  const ticks=(W<520?[150,250,350,450]:[150,200,250,300,350,400,450]);
+  const stp=(x1-x0)>300?(W<520?100:50):(W<520?50:25),ticks=[];for(let t=Math.ceil(x0/stp)*stp;t<=x1;t+=stp)ticks.push(t);
   const mk=(v,col,dash,lbl,up)=>{const x=Math.max(pl,Math.min(W-pr,X(v)));const anchor=x>W*0.75?'end':x<W*0.25?'start':'middle';return `<line x1="${x}" x2="${x}" y1="${pt-(up?18:6)}" y2="${H-pb}" stroke="${col}" stroke-width="2.5" ${dash?'stroke-dasharray="5 4"':''}/><text x="${x}" y="${pt-(up?22:10)}" text-anchor="${anchor}" font-size="13" fill="currentColor" font-weight="600">${lbl}</text>`};
   const close=Math.abs(X(DM.tot)-X(DM.clean))<90;
   f.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="distribuzione dei punteggi">${bins.map((c,i)=>`<rect x="${X(x0+i*bw)+0.5}" y="${Y(c)}" width="${Math.max(1,X(x0+bw)-X(x0)-1)}" height="${H-pb-Y(c)}" fill="var(--felt)" opacity=".55"/>`).join('')}
@@ -349,7 +362,7 @@ function renderReview(done){
 }
 
 function analysis(){
-  const st=state(); if(st.mask===32767) return {done:true,st};
+  const st=state(); if(st.mask===V.full) return {done:true,st};
   if(S.roll===0||!diceOK()) return {st,start:true};
   const t=turnT(st);
   const cats=YZ.catOptions(st,S.dice);
@@ -363,9 +376,9 @@ function renderDice(anim){
   let tipVals=null;
   if(a&&a.keeps){tipVals=a.keeps[0].keep.slice()}
   const tip=S.dice.map(v=>{if(!tipVals)return false;const i=tipVals.indexOf(v);if(i>=0){tipVals.splice(i,1);return true}return false});
-  $('dice').classList.toggle('big',!!P.big);$('dice').innerHTML=S.dice.map((v,i)=>`<button class="die${S.held[i]?' held':''}${tip[i]?' tip':''}${anim&&P.anim&&!S.held[i]?' roll':''}" data-i="${i}" aria-label="dado ${i+1}: ${v||'non tirato'}${S.held[i]?', tenuto':''}">${dieSVG(v)}</button>`).join('');
+  $('dice').classList.toggle('big',!!P.big);$('dice').style.setProperty('--nd',V.nd);$('dice').innerHTML=S.dice.map((v,i)=>`<button class="die${S.held[i]?' held':''}${tip[i]?' tip':''}${anim&&P.anim&&!S.held[i]?' roll':''}" data-i="${i}" aria-label="dado ${i+1}: ${v||'non tirato'}${S.held[i]?', tenuto':''}">${dieSVG(v)}</button>`).join('');
   $('rolls').innerHTML='Lancio '+[1,2,3].map(n=>`<i class="${S.roll>=n?'on':''}"></i>`).join('');
-  $('rollBtn').disabled=S.roll>=3||state().mask===32767;
+  $('rollBtn').disabled=S.roll>=3||state().mask===V.full;
   $('rollBtn').textContent=S.roll===0?'Tira':S.held.every(h=>h)?'Tieni tutti':'Ritira';
   $('trayband').classList.toggle('edit',S.edit);
   $('editBtn').setAttribute('aria-pressed',S.edit);$('trainBtn').setAttribute('aria-pressed',S.train);$('blindBtn').setAttribute('aria-pressed',!!S.blind);$('blindBtn').textContent=S.blind&&S.prof?'Senza consigli · '+S.prof:'Senza consigli';{const pl=$('profline');pl.hidden=!S.blind;if(S.blind)pl.innerHTML=`Giocatore: <strong></strong> · <button class="lnk" id="profChange">cambia</button>`,pl.querySelector('strong').textContent=S.prof||'nessuno'}
@@ -382,18 +395,18 @@ function renderAdvice(){
   renderReview(a.done);
   if(a.done){K='Partita finita';H=`Totale: <b>${total()}</b>`;E=S.moves?`Punti attesi persi per errori: ${fmt2(S.lost)}`:'';}
   else if(a.start){const v=total()+YZ.ev(a.st.mask,a.st.up,a.st.yf);K='Inizio turno';H='Tira i dadi';E=`Punteggio finale atteso da qui: <strong>${fmt(v)}</strong>`;}
-  else if(hide&&S.blind){K=`Turno ${turnNo()} di 15 · senza consigli`;H=S.roll?'Fai la tua mossa':'Tira i dadi';E='A fine partita vedi gli errori e quanti punti attesi ti sono costati.';}
+  else if(hide&&S.blind){K=`Turno ${turnNo()} di ${V.turns} · senza consigli`;H=S.roll?'Fai la tua mossa':'Tira i dadi';E='A fine partita vedi gli errori e quanti punti attesi ti sono costati.';}
   else if(hide){K=`Lancio ${S.roll} · allenamento`;H='Fai la tua mossa';E='Il consiglio compare dopo, con il costo dell\'eventuale errore.';}
   else if(a.keeps){
     const b=a.keeps[0];K=`Lancio ${S.roll} di 3`;
-    const all=b.keep.length===5;
+    const all=b.keep.length===V.nd;
     H=all?`Tieni tutto: <b>${keepStr(b.keep)}</b>`:`Tieni <b>${keepStr(b.keep)}</b>`;
     if(all){H+=` <span style="font-size:.6em">e segna in ${N[a.cats[0].cat]}</span>`}
     E=`Punteggio finale atteso: <strong>${fmt(total()+b.val)}</strong>`;
     AK='Altre scelte (punti attesi persi)';
     AL=a.keeps.slice(0,P.nAlt).map((k,i)=>`<li><span>${i?'Tieni ':'✓ Tieni '}${keepStr(k.keep)}</span><span>${i?'−'+fmt2(b.val-k.val):'migliore'}</span></li>`).join('');
   } else {
-    const b=a.cats[0];K='Lancio 3 di 3';H=`Segna in <b>${N[b.cat]}</b>: ${b.pts}`;
+    const b=a.cats[0];K='Lancio 3 di 3';H=`Segna in <b>${N[b.cat]}</b>: ${b.pts}${b.extra?' + '+b.extra+' bonus':''}`;
     E=`Punteggio finale atteso: <strong>${fmt(total()+b.val)}</strong>`;AK='Altre caselle (punti attesi persi)';
     AL=a.cats.slice(0,P.nAlt).map((c,i)=>`<li><span>${i?'':'✓ '}${N[c.cat]} · ${c.pts}</span><span>${i?'−'+fmt2(b.val-c.val):'migliore'}</span></li>`).join('');
   }
@@ -406,22 +419,23 @@ function renderCard(){
   const row=i=>{
     const v=S.scores[i], done=v!==null;
     let pv='';
+    const allowed=!a||!a.cats||a.cats.some(c=>c.cat===i);
     if(!done&&a&&a.cats){const c=a.cats.find(c=>c.cat===i);if(c){if(!S.train&&!S.blind)pv=`${c.pts} pt · −${fmt2(a.best-c.val)}`;else if(P.preview)pv=`${c.pts} pt`;if(S.pend===i)pv=`Tocca di nuovo: ${c.pts} pt`}}
     if(S.edit){
       let ctl;
-      if(i<6){const opts=['',...[0,1,2,3,4,5].map(k=>k*(i+1))];ctl=`<select data-e="${i}" aria-label="${N[i]}">${opts.map(o=>`<option value="${o}"${String(v??'')===String(o)?' selected':''}>${o===''?'—':o}</option>`).join('')}</select>`}
-      else if(i===14){ctl=`<select data-e="14" aria-label="Yatzy">${['',0,50].map(o=>`<option value="${o}"${String(v??'')===String(o)?' selected':''}>${o===''?'—':o}</option>`).join('')}</select>`}
+      if(i<6){const opts=['',...Array.from({length:V.nd+1},(_,k)=>k*(i+1))];ctl=`<select data-e="${i}" aria-label="${N[i]}">${opts.map(o=>`<option value="${o}"${String(v??'')===String(o)?' selected':''}>${o===''?'—':o}</option>`).join('')}</select>`}
+      else if(i===V.yz){ctl=`<select data-e="${i}" aria-label="${N[i]}">${['',0,V.nd===6?100:50].map(o=>`<option value="${o}"${String(v??'')===String(o)?' selected':''}>${o===''?'—':o}</option>`).join('')}</select>`}
       else ctl=`<input data-e="${i}" inputmode="numeric" aria-label="${N[i]}" value="${v??''}" placeholder="—">`;
       return `<div class="row"><span class="nm">${N[i]}</span><span class="pv"></span>${ctl}</div>`;
     }
-    return `<button class="row${done?' done':''}${i===bestCat?' best':''}${S.pend===i&&!done?' pend':''}" data-c="${i}" ${done||S.roll===0||!diceOK()?'disabled':''}><span class="nm">${N[i]}</span><span class="pv">${pv}</span><span class="pt">${done?v:''}</span></button>`;
+    return `<button class="row${done?' done':''}${i===bestCat?' best':''}${S.pend===i&&!done?' pend':''}" data-c="${i}" ${done||S.roll===0||!diceOK()||!allowed?'disabled':''}><span class="nm">${N[i]}</span><span class="pv">${pv}</span><span class="pt">${done?v:''}</span></button>`;
   };
-  $('up').innerHTML=[0,1,2,3,4,5].map(row).join('');$('lo').innerHTML=[6,7,8,9,10,11,12,13,14].map(row).join('');
-  const par=[0,1,2,3,4,5].reduce((p,i)=>p+(S.scores[i]!==null?3*(i+1):0),0);
+  $('up').innerHTML=[0,1,2,3,4,5].map(row).join('');$('lo').innerHTML=lowerIdx().map(row).join('');
+  const per=V.upT/21,par=[0,1,2,3,4,5].reduce((p,i)=>p+(S.scores[i]!==null?per*(i+1):0),0);
   const diff=st.upRaw-par;
-  $('upT').textContent=st.upRaw;$('bon').textContent=st.upRaw>=63?35:0;$('tot').textContent=total();
-  $('upNeed').textContent=st.upRaw>=63?'· bonus preso':par?`· ${diff>=0?'+':''}${diff} rispetto a "tre per numero"`:'';
-  $('lost').textContent=S.blind&&st.mask!==32767?'':S.moves?`Mosse valutate: ${S.moves} · punti attesi persi: ${fmt2(S.lost)}`:'';
+  $('upT').textContent=st.upRaw;$('bon').textContent=st.upRaw>=V.upT?V.bonus:0;$('bonL').textContent=`Bonus (≥ ${V.upT})`;$('tot').textContent=total();$('exRow').hidden=V.kind!=='yahtzee';$('exT').textContent=S.extra||0;
+  $('upNeed').textContent=st.upRaw>=V.upT?'· bonus preso':par?`· ${diff>=0?'+':''}${diff} rispetto a "${['','uno','due','tre','quattro'][per]} per numero"`:'';
+  $('lost').textContent=S.blind&&st.mask!==V.full?'':S.moves?`Mosse valutate: ${S.moves} · punti attesi persi: ${fmt2(S.lost)}`:'';
 }
 const render=anim=>{renderDice(anim);renderAdvice();renderCard();save();if(typeof renderLive==='function'){renderLive();livePush()}};
 const snap=()=>{hist.push(JSON.stringify(S));if(hist.length>60)hist.shift()};
@@ -432,27 +446,27 @@ $('dice').addEventListener('click',e=>{const b=e.target.closest('.die');if(!b)re
 $('rollBtn').addEventListener('click',()=>{
   if(S.roll>=3)return;snap();
   if(S.roll>0&&ready&&diceOK()){const a=analysis();const kept=S.dice.filter((v,i)=>S.held[i]).sort();
-    const me=a.keeps.find(k=>k.keep.join()===kept.join());const loss=a.best-me.val;S.moves++;S.lost+=loss;S.log.push({t:turnNo(),r:S.roll,d:S.dice.slice().sort().join('-'),k:'keep',h:!S.blind,me:'Tieni '+keepStr(kept),best:a.keeps[0].keep.length===5?`Fermati e segna in ${N[a.cats[0].cat]} (${a.cats[0].pts})`:'Tieni '+keepStr(a.keeps[0].keep),loss});
+    const me=a.keeps.find(k=>k.keep.join()===kept.join());const loss=a.best-me.val;S.moves++;S.lost+=loss;S.log.push({t:turnNo(),r:S.roll,d:S.dice.slice().sort().join('-'),k:'keep',h:!S.blind,me:'Tieni '+keepStr(kept),best:a.keeps[0].keep.length===V.nd?`Fermati e segna in ${N[a.cats[0].cat]} (${a.cats[0].pts})`:'Tieni '+keepStr(a.keeps[0].keep),loss});
     S.fb=loss<0.005?{ok:1,l:0,t:`Lancio ${S.roll}: tenere ${keepStr(kept)} era la scelta migliore.`}:{ok:0,l:loss,t:`Lancio ${S.roll}: tenendo ${keepStr(kept)} hai perso ${fmt2(loss)} punti attesi. Meglio tenere ${keepStr(a.keeps[0].keep)}.`};}
   else S.fb=null;
   S.dice=S.dice.map((v,i)=>S.roll>0&&S.held[i]&&v?v:rollDie(i));
-  if(S.roll===0||P.unhold)S.held=[0,0,0,0,0];S.roll++;S.pend=null;if(P.sort)sortDice();render(true)});
+  if(S.roll===0||P.unhold)S.held=Array(V.nd).fill(0);S.roll++;S.pend=null;if(P.sort)sortDice();render(true)});
 document.querySelector('.card').addEventListener('click',e=>{const b=e.target.closest('button.row');if(!b||b.disabled||!ready)return;
   if(P.confirm&&S.pend!==+b.dataset.c){S.pend=+b.dataset.c;renderCard();return}S.pend=null;
-  const c=+b.dataset.c, a=analysis(), st=a.st, cv=YZ.catValue(st,c,YZ.rollIdx(S.dice));snap();
+  const c=+b.dataset.c, a=analysis(), st=a.st, cv=YZ.catValue(st,c,YZ.rollIdx(S.dice));if(!cv)return;snap();
   const loss=a.best-cv.val;S.moves++;S.lost+=loss;
-  const bestShort=a.keeps&&a.keeps[0].keep.length<5?'Tieni '+keepStr(a.keeps[0].keep)+' e ritira':`${N[a.cats[0].cat]} (${a.cats[0].pts})`;
+  const bestShort=a.keeps&&a.keeps[0].keep.length<V.nd?'Tieni '+keepStr(a.keeps[0].keep)+' e ritira':`${N[a.cats[0].cat]} (${a.cats[0].pts})`;
   const tn=turnNo(), Es=YZ.ev(st.mask,st.up,st.yf);
-  S.log.push({t:tn,k:'score',h:!S.blind,r:S.roll,d:S.dice.slice().sort().join('-'),me:`${N[c]} (${cv.pts})`,best:bestShort,loss});
+  S.log.push({t:tn,k:'score',h:!S.blind,r:S.roll,d:S.dice.slice().sort().join('-'),me:`${N[c]} (${cv.pts}${cv.extra?' +'+cv.extra:''})`,best:bestShort,loss});
   const tl=S.log.filter(e=>e.t===tn).reduce((x,e)=>x+e.loss,0);(S.turns=S.turns||[]).push({t:tn,c,pts:cv.pts,luck:cv.val-Es+tl,loss:tl});
-  const bestTxt=a.keeps&&a.keeps[0].keep.length<5?`era meglio tenere ${keepStr(a.keeps[0].keep)} e ritirare`:`era meglio ${N[a.cats[0].cat]} (${a.cats[0].pts})`;
+  const bestTxt=a.keeps&&a.keeps[0].keep.length<V.nd?`era meglio tenere ${keepStr(a.keeps[0].keep)} e ritirare`:`era meglio ${N[a.cats[0].cat]} (${a.cats[0].pts})`;
   S.fb=loss<0.005?{ok:1,l:0,t:`${N[c]} con ${cv.pts}: mossa ottimale.`}:{ok:0,l:loss,t:`${N[c]} con ${cv.pts}: persi ${fmt2(loss)} punti attesi, ${bestTxt}.`};
-  S.scores[c]=cv.pts;S.roll=0;S.dice=[0,0,0,0,0];S.held=[0,0,0,0,0];render()});
+  S.scores[c]=cv.pts;S.extra=(S.extra||0)+(cv.extra||0);S.roll=0;S.dice=Array(V.nd).fill(0);S.held=Array(V.nd).fill(0);render()});
 document.querySelector('.card').addEventListener('change',e=>{const el=e.target.closest('[data-e]');if(!el)return;snap();const i=+el.dataset.e;const v=el.value.trim();S.scores[i]=v===''||isNaN(+v)?null:+v;Tkey='';render()});
 $('editBtn').addEventListener('click',()=>{S.edit=!S.edit;if(!S.edit&&P.sort)sortDice();render()});
 $('trainBtn').addEventListener('click',()=>{S.train=!S.train;if(S.train)S.blind=false;render()});
 const inGame=()=>S.roll>0||S.scores.some(v=>v!==null);
-const newGame=()=>Object.assign(S,{scores:Array(15).fill(null),dice:[0,0,0,0,0],held:[0,0,0,0,0],roll:0,lost:0,moves:0,fb:null,log:[],turns:[],gid:Date.now(),pend:null});
+const newGame=()=>Object.assign(S,{extra:0,scores:Array(V.nc).fill(null),dice:Array(V.nd).fill(0),held:Array(V.nd).fill(0),roll:0,lost:0,moves:0,fb:null,log:[],turns:[],gid:Date.now(),pend:null});
 $('blindBtn').addEventListener('click',()=>{if(S.blind){S.blind=false;S.fb=null;render();return}openProf()});
 $('trayband').addEventListener('click',e=>{if(e.target.closest('#profChange'))openProf()});
 function openProf(){
@@ -520,7 +534,7 @@ const topic=()=>'consigliere-yatzy-'+S.live.code.toLowerCase();
 const okP=p=>PROFS.includes(p);
 const num=(x,d=0)=>Number.isFinite(+x)?+x:d;
 function liveResult(){const tot=total(),lost=S.lost,luck=tot-E0()+lost;return{tot,voto:voto(lost),luck:+luck.toFixed(1),lost:+lost.toFixed(1)}}
-function liveState(){const st=state(),done=st.mask===32767;return{k:'state',p:S.prof,g:S.live.g,sc:S.scores,tot:total(),up:st.upRaw,turn:Math.min(15,turnNo()),roll:S.roll,dice:S.dice,done,res:done?liveResult():null,t:Date.now()}}
+function liveState(){const st=state(),done=st.mask===V.full;return{k:'state',p:S.prof,g:S.live.g,v:V.id,sc:S.scores,tot:total(),up:st.upRaw,turn:Math.min(V.turns,turnNo()),roll:S.roll,dice:S.dice,done,res:done?liveResult():null,t:Date.now()}}
 function pub(d){return fetch(NTFY+'/'+topic(),{method:'POST',body:JSON.stringify(d)}).then(r=>{if(!r.ok)throw new Error(r.status);setSt('on')}).catch(()=>setSt('err'))}
 function livePush(now){if(!S.live||!S.live.g||!S.prof)return;const sig=JSON.stringify([S.scores,S.roll,S.dice,S.live.g]);if(sig===LV.sig&&!now)return;LV.sig=sig;LV.pending=true;const wait=now?0:Math.max(0,2500-(Date.now()-LV.last));clearTimeout(LV.timer);LV.timer=setTimeout(()=>{if(!LV.pending)return;LV.pending=false;LV.last=Date.now();pub(liveState())},wait)}
 function setSt(x){LV.st=x;const pl=$('livePill');if(!pl)return;pl.className='pill'+(x==='on'?' on':x==='err'?' err':'');pl.lastChild.textContent=x==='on'?'Connesso':x==='err'?'Connessione assente: la partita continua, si risincronizza da sola':'Connessione…'}
@@ -528,19 +542,19 @@ function onMsg(m){
   if(!m||m.event!=='message'||LV.seen.has(m.id))return;LV.seen.add(m.id);
   let d;try{d=JSON.parse(m.message)}catch(e){return}
   if(!d||typeof d!=='object')return;
-  if(d.k==='game'){const g=num(d.g);if(g<1)return;LV.games[g]={same:!!d.same,seed:num(d.seed),by:okP(d.by)?d.by:''};
+  if(d.k==='game'){const g=num(d.g);if(g<1)return;LV.games[g]={same:!!d.same,seed:num(d.seed),by:okP(d.by)?d.by:'',v:YZ.VARIANTS[d.v]?d.v:'casa'};
     if(g>LV.maxG)LV.maxG=g;
     if(S.live&&(!S.live.g||g>S.live.g)){const st=state();const mine=st.mask===32767||!inGame();
       if(!S.live.g||mine){startLiveGame(g)}else S.live.offer=g}
   } else if(d.k==='state'&&okP(d.p)){const g=num(d.g);
-    const sc=Array.isArray(d.sc)&&d.sc.length===15?d.sc.map(x=>x===null?null:num(x)):Array(15).fill(null);
+    const sc=Array.isArray(d.sc)&&d.sc.length<=20?d.sc.map(x=>x===null?null:num(x)):[];
     const o={p:d.p,g,sc,tot:num(d.tot),up:num(d.up),turn:num(d.turn,1),roll:num(d.roll),dice:Array.isArray(d.dice)?d.dice.slice(0,5).map(x=>Math.min(6,Math.max(0,num(x)))):[0,0,0,0,0],done:!!d.done,t:num(d.t)};
     const k=d.p+'|'+g;if(!LV.pl[k]||LV.pl[k].t<=o.t)LV.pl[k]=o;
     if(o.done&&d.res){(LV.res[g]=LV.res[g]||{})[d.p]={tot:num(d.res.tot),voto:num(d.res.voto),luck:num(d.res.luck),lost:num(d.res.lost)}}
   }
   renderLive();
 }
-function startLiveGame(g){const G=LV.games[g]||{};S.live.g=g;S.live.same=!!G.same;S.live.seed=G.seed||0;S.live.offer=null;newGame();S.blind=true;S.train=false;render();livePush(true)}
+async function startLiveGame(g){const G=LV.games[g]||{};if(G.v&&G.v!==V.id)await setVariant(G.v);S.live.g=g;S.live.same=!!G.same;S.live.seed=G.seed||0;S.live.offer=null;newGame();S.blind=true;S.train=false;render();livePush(true)}
 function connect(){
   if(LV.es){LV.es.close();LV.es=null}LV.seen=new Set();LV.pl={};LV.res={};LV.games={};LV.maxG=0;setSt('conn');
   try{const es=new EventSource(NTFY+'/'+topic()+'/sse?since=all');LV.es=es;
@@ -548,12 +562,12 @@ function connect(){
     es.onmessage=e=>{try{onMsg(JSON.parse(e.data))}catch(x){}};
   }catch(e){setSt('err')}
   // se dopo 6 s nessuna partita è annunciata, chi ha creato la stanza la riannuncia
-  setTimeout(()=>{if(S.live&&S.live.host&&!LV.maxG)pub({k:'game',g:S.live.g||1,same:!!S.live.same,seed:S.live.seed||0,by:S.prof})},6000);
+  setTimeout(()=>{if(S.live&&S.live.host&&!LV.maxG)pub({k:'game',g:S.live.g||1,same:!!S.live.same,seed:S.live.seed||0,by:S.prof,v:V.id})},6000);
 }
 const CODEA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newCode=()=>Array.from({length:5},()=>CODEA[Math.floor(Math.random()*CODEA.length)]).join('');
 function createRoom(same){const code=newCode(),seed=Math.floor(Math.random()*1e9);S.live={code,g:0,same,seed,host:true};connect();
-  pub({k:'game',g:1,same,seed,by:S.prof}).then(()=>{});S.live.g=1;LV.games[1]={same,seed};LV.maxG=1;newGame();S.blind=true;S.train=false;try{history.replaceState(null,'','#stanza-'+code)}catch(e){location.hash='stanza-'+code}render();livePush(true)}
+  pub({k:'game',g:1,same,seed,by:S.prof,v:V.id}).then(()=>{});S.live.g=1;LV.games[1]={same,seed,v:V.id};LV.maxG=1;newGame();S.blind=true;S.train=false;try{history.replaceState(null,'','#stanza-'+code)}catch(e){location.hash='stanza-'+code}render();livePush(true)}
 function joinRoom(code){S.live={code:code.toUpperCase(),g:0};connect();try{history.replaceState(null,'','#stanza-'+S.live.code)}catch(e){}render()}
 function leaveRoom(){if(LV.es)LV.es.close();LV.es=null;S.live=null;setSt('off');try{history.replaceState(null,'',location.pathname)}catch(e){location.hash=''}render()}
 function openLive(code){
@@ -577,22 +591,23 @@ function standings(){
 function renderLive(){
   const sec=$('liveSec');$('liveBtn').setAttribute('aria-pressed',!!S.live);
   if(!S.live){sec.hidden=true;return}sec.hidden=false;
-  const g=S.live.g||0;$('liveT').innerHTML=`Stanza <span class="code"></span>${g?` · partita ${g}`:''}${S.live.same?' · stessi dadi':''}`;$('liveT').querySelector('.code').textContent=S.live.code;
-  const ps=PROFS.map(p=>LV.pl[p+'|'+g]).filter(Boolean);
-  if(S.prof&&g&&!ps.some(o=>o.p===S.prof))ps.push({p:S.prof,g,sc:S.scores,tot:total(),up:state().upRaw,turn:turnNo(),roll:S.roll,dice:S.dice,done:state().mask===32767});
-  const me=ps.find(o=>o.p===S.prof);if(me){me.sc=S.scores;me.tot=total();me.up=state().upRaw;me.turn=Math.min(15,turnNo());me.roll=S.roll;me.dice=S.dice;me.done=state().mask===32767}
+  const g=S.live.g||0;$('liveT').innerHTML=`Stanza <span class="code"></span>${g?` · partita ${g}`:''} · ${V.name}${S.live.same?' · stessi dadi':''}`;$('liveT').querySelector('.code').textContent=S.live.code;
+  const ps=PROFS.map(p=>LV.pl[p+'|'+g]).filter(Boolean);$('liveT').title=V.name;
+  if(S.prof&&g&&!ps.some(o=>o.p===S.prof))ps.push({p:S.prof,g,sc:S.scores,tot:total(),up:state().upRaw,turn:turnNo(),roll:S.roll,dice:S.dice,done:state().mask===V.full});
+  const me=ps.find(o=>o.p===S.prof);if(me){me.sc=S.scores;me.tot=total();me.up=state().upRaw;me.turn=Math.min(V.turns,turnNo());me.roll=S.roll;me.dice=S.dice;me.done=state().mask===V.full}
   if(me&&me.done)(LV.res[g]=LV.res[g]||{})[S.prof]=liveResult();
   ps.sort((a,b)=>b.tot-a.tot);
   const allDone=ps.length>1&&ps.every(o=>o.done), R=LV.res[g]||{};
   $('livePl').innerHTML=ps.map((o,i)=>{const last=o.sc.map((x,j)=>[x,j]).filter(x=>x[0]!==null);
     const res=allDone&&R[o.p]?`<p>Voto ${R[o.p].voto}/100 · fortuna ${sg(R[o.p].luck)} · persi ${fmt(R[o.p].lost)}</p>`:'';
-    const rk=ps.filter(q=>q.tot>o.tot).length;return `<div class="pc${o.p===S.prof?' me':''}"><h4>${allDone?['1°','2°','3°'][rk]+' ':''}${o.p}<small>${o.done?'finito':`turno ${o.turn}/15${o.roll?' · lancio '+o.roll:''}`}</small></h4>
-     <div class="tt2">${o.tot}</div><p>Sopra ${o.up}/63${o.up>=63?' · bonus preso':''} · caselle ${last.length}/15</p>
-     <div class="upb"><i style="width:${Math.min(100,o.up/63*100)}%"></i></div>
+    const rk=ps.filter(q=>q.tot>o.tot).length;return `<div class="pc${o.p===S.prof?' me':''}"><h4>${allDone?['1°','2°','3°'][rk]+' ':''}${o.p}<small>${o.done?'finito':`turno ${o.turn}/${V.turns}${o.roll?' · lancio '+o.roll:''}`}</small></h4>
+     <div class="tt2">${o.tot}</div><p>Sopra ${o.up}/${V.upT}${o.up>=V.upT?' · bonus preso':''} · caselle ${last.filter(x=>!hid(x[1])).length}/${V.turns}</p>
+     <div class="upb"><i style="width:${Math.min(100,o.up/V.upT*100)}%"></i></div>
      ${!o.done&&o.roll?`<div class="md">${o.dice.map(v=>`<span>${dieSVG(v)}</span>`).join('')}</div>`:''}${res}</div>`}).join('')||'<p class="note">In attesa degli altri giocatori…</p>';
   const ban=[];
   if(!g)ban.push('In attesa che la stanza annunci la partita…');
   if(S.live.offer)ban.push(`È partita la partita ${S.live.offer} della serie. <button class="lnk" id="lGo">Unisciti ora</button> (la tua partita in corso viene chiusa)`);
+  if(allDone&&S.prof&&ps[0].tot===(ps.find(o=>o.p===S.prof)||{}).tot)addWin(S.live.code+'|'+g);
   if(allDone)ban.push(`Partita finita: ${ps.filter(q=>q.tot===ps[0].tot).length>1?'pareggio in testa a':'vince'} <strong>${ps.filter(q=>q.tot===ps[0].tot).map(q=>q.p).join(' e ')}</strong> con ${ps[0].tot}. Premi "Prossima partita della serie" per continuare.`);
   $('liveBan').innerHTML=ban.map(b=>`<div class="ban">${b}</div>`).join('');
   const st=standings();
@@ -602,7 +617,7 @@ function renderLive(){
 $('liveBtn').addEventListener('click',()=>{if(S.live){renderLive();$('liveSec').scrollIntoView({behavior:'smooth'});return}openLive()});
 $('liveExit').addEventListener('click',leaveRoom);
 $('liveShare').addEventListener('click',async()=>{const url=location.origin+location.pathname+'#stanza-'+S.live.code;try{await navigator.clipboard.writeText(url);$('liveShare').textContent='Link copiato'}catch(e){$('liveShare').textContent=url}setTimeout(()=>$('liveShare').textContent='Copia link della stanza',4000)});
-$('liveNext').addEventListener('click',()=>{const g=Math.max(LV.maxG,S.live.g||0)+1,seed=Math.floor(Math.random()*1e9);LV.games[g]={same:!!S.live.same,seed};LV.maxG=g;pub({k:'game',g,same:!!S.live.same,seed,by:S.prof});startLiveGame(g)});
+$('liveNext').addEventListener('click',()=>{const g=Math.max(LV.maxG,S.live.g||0)+1,seed=Math.floor(Math.random()*1e9);LV.games[g]={same:!!S.live.same,seed,v:V.id};LV.maxG=g;pub({k:'game',g,same:!!S.live.same,seed,by:S.prof,v:V.id});startLiveGame(g)});
 $('liveBan').addEventListener('click',e=>{if(e.target.closest('#lGo')&&S.live.offer)startLiveGame(S.live.offer)});
 $('sheet').addEventListener('click',e=>{
   const lp=e.target.closest('[data-lprof]');if(lp){S.prof=lp.dataset.lprof;openLive($('lCode')?$('lCode').value:'');return}
@@ -612,24 +627,117 @@ $('sheet').addEventListener('click',e=>{
 });
 {const m=location.hash.match(/^#stanza-([A-Z0-9]{4,8})$/i);if(m){if(S.live&&S.live.code===m[1].toUpperCase()){connect()}else setTimeout(()=>openLive(m[1].toUpperCase()),300)}else if(S.live){connect()}}
 
-// statistiche simulate
-const K=[['295,8','punteggio medio'],['294','punteggio mediano'],['238 – 352','80% delle partite'],['80,5%','bonus preso'],['38,3%','Yatzy da 50 segnata'],['8,3%','Yatzy da 100 in Chance'],['457','partita migliore'],['123','partita peggiore']];
-$('kpi').innerHTML=K.map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('');
-const TB=[["Uno",2.04,8.8,8.2],["Due",5.51,1.1,7.6],["Tre",9.02,0.5,7.3],["Quattro",12.56,0.3,7.0],["Cinque",16.07,0.3,6.8],["Sei",19.65,0.3,6.6],["Coppia",10.8,0.1,7.4],["Doppia coppia",18.47,1.9,7.2],["Tris",22.95,2.0,8.3],["Poker",15.04,30.9,10.6],["Scala piccola",29.65,1.2,6.7],["Scala grande",34.02,14.9,8.4],["Full",23.6,5.6,6.5],["Chance",29.09,0.0,11.1],["Yatzy",19.13,61.7,10.3]];
-$('tb').innerHTML=TB.map(r=>`<tr><td>${r[0]}</td><td>${fmt(r[1])}</td><td>${fmt(r[2])}%<span class="bar" style="width:${r[2]*0.9}px"></span></td><td>${fmt(r[3])}</td></tr>`).join('');
+// ---------- varianti, tabelle, regole ----------
+const RULES={
+ casa:{t:'Regole di casa',d:'La versione che giocate voi: caselle dello Yatzy, punteggi di tris, poker e full come nello Yahtzee.',
+  r:['5 dadi, fino a 3 lanci per turno, 15 turni e 15 caselle. Dopo ogni lancio tieni i dadi che vuoi e ritiri gli altri.','Sopra: Uno…Sei valgono la somma dei dadi di quel numero. Bonus di 35 punti se la parte superiore arriva ad almeno 63 (tre dadi per numero).','Coppia: la somma della coppia più alta. Doppia coppia: due coppie di valori diversi, somma dei quattro dadi (quattro uguali non valgono).','Tris: almeno tre dadi uguali (anche quattro o cinque), somma di tutti e cinque i dadi. Poker: almeno quattro uguali, somma di tutti i dadi.','Scala piccola: quattro dadi in fila, 30 punti. Scala grande: cinque dadi in fila, 40 punti.','Full: tre uguali più una coppia di valore diverso, 25 punti (una Yatzy non vale come full).','Chance: somma di tutti i dadi. Yatzy: cinque dadi uguali, 50 punti.','Regola speciale: se la Yatzy è già segnata con 50 e la Chance è ancora libera, una nuova Yatzy si può segnare nella Chance per 100 punti.','Se una combinazione non riesce, la casella si segna a zero. Ogni turno va segnato in una casella libera.']},
+ scan:{t:'Yatzy scandinavo',d:'Lo Yatzy classico del Nord Europa: le combinazioni valgono la somma dei soli dadi che le formano.',
+  r:['5 dadi, fino a 3 lanci per turno, 15 caselle.','Sopra: Uno…Sei, bonus di 50 punti con almeno 63.','Coppia: somma della coppia più alta. Doppia coppia: due coppie di valori diversi.','Tris: somma dei tre dadi uguali. Poker: somma dei quattro dadi uguali.','Scala piccola: esattamente 1-2-3-4-5, 15 punti. Scala grande: esattamente 2-3-4-5-6, 20 punti.','Full: tre più due di valori diversi, somma di tutti i dadi.','Chance: somma di tutti i dadi. Yatzy: cinque uguali, 50 punti. Nessun bonus per le Yatzy successive.']},
+ yahtzee:{t:'Yahtzee classico',d:'La versione americana con 13 caselle, bonus Yahtzee e regola del jolly.',
+  r:['5 dadi, fino a 3 lanci per turno, 13 caselle (niente coppia e doppia coppia).','Sopra: Uno…Sei, bonus di 35 punti con almeno 63.','Tris e Poker: somma di tutti i dadi. Full: 25. Scala piccola (quattro in fila): 30. Scala grande (cinque in fila): 40. Chance: somma. Yahtzee: 50.','Bonus Yahtzee: ogni Yahtzee in più vale 100 punti extra, ma solo se la casella Yahtzee è stata segnata con 50.','Jolly: con la casella Yahtzee già usata, una nuova Yahtzee va per forza nella casella superiore del suo numero se è libera. Altrimenti va in una casella inferiore qualsiasi, dove Full, Scala piccola e Scala grande valgono pieni (25, 30, 40). Se anche quelle sono piene, va in una casella superiore con zero.']},
+ forced:{t:'Yatzy forzato',d:'Come lo scandinavo, ma l\'ordine delle caselle è obbligato: niente scelte su dove segnare.',
+  r:['5 dadi, fino a 3 lanci, 15 turni.','Le caselle si riempiono in ordine dall\'alto: al turno 1 Uno, al turno 2 Due e così via fino alla Yatzy. Conta solo quali dadi tieni.','Punteggi come nello Yatzy scandinavo.','Il bonus di 50 punti scatta già con 42 nella parte superiore (due dadi per numero). Il valore del bonus varia tra le fonti: qui è 50.']},
+ maxi:{t:'Maxi Yatzy',d:'La versione con sei dadi e venti caselle.',
+  r:['6 dadi, fino a 3 lanci per turno, 20 caselle.','Sopra: Uno…Sei, bonus di 100 punti con almeno 84 (quattro dadi per numero).','Coppia, Doppia coppia: somma dei dadi delle coppie. Tre coppie: tre coppie diverse, somma di tutti i dadi.','Tris, Poker, Cinque uguali: somma dei dadi uguali.','Scala piccola 1-2-3-4-5: 15. Scala grande 2-3-4-5-6: 20. Scala completa 1-2-3-4-5-6: 21.','Full (tre più due): somma dei cinque dadi. Castello (tre più tre): somma di tutti. Torre (quattro più due): somma di tutti.','Chance: somma di tutti. Maxi Yatzy: sei uguali, 100 punti.','Nelle regole ufficiali i lanci non usati si possono risparmiare per i turni dopo: qui no, ogni turno ha i suoi 3 lanci.','La strategia è calcolata esattamente, ma nel browser i valori dei turni futuri sono approssimati: la differenza dalla strategia perfetta è indicata nelle statistiche.']}
+};
+async function loadTable(id){
+  const W=YZ.VARIANTS[id];if(YZ.hasTable(id))return;
+  const res=await fetch(W.table);if(!res.ok)throw new Error('tabella '+res.status);
+  const len=+res.headers.get('Content-Length')||0, rd=res.body.getReader(), parts=[];let got=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;if(len>300000){$('advK').textContent='Caricamento';$('advE').textContent=`Ricevuti ${(got/1048576).toFixed(1)} MB${len?' di '+(len/1048576).toFixed(1):''}`}}
+  let raw=new Uint8Array(got),o=0;for(const p of parts){raw.set(p,o);o+=p.length}
+  const bin=atob(new TextDecoder().decode(raw).trim());let buf=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);
+  if(buf[0]===0x1f&&buf[1]===0x8b){const ds=new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));buf=new Uint8Array(await new Response(ds).arrayBuffer())}
+  YZ.setTable(id,new Uint16Array(buf.buffer,buf.byteOffset,buf.byteLength>>1));
+}
+async function setVariant(id,keepGame){
+  if(!YZ.VARIANTS[id])id='casa';
+  ready=false;$('advK').textContent='Caricamento';$('advH').textContent='Carico la strategia…';$('advE').textContent='';
+  try{await loadTable(id)}catch(err){ready=YZ.hasTable(V.id);render();$('advK').textContent='Errore';$('advH').textContent='Non riesco a caricare la strategia di questa variante.';$('advE').textContent=String(err);return}
+  V=YZ.use(id);N=V.names;S.var=id;ST=(window.STATS||{})[id]||null;Tkey='';
+  if(!keepGame)newGame();
+  $('varLine').textContent='Strategia ottimale · '+V.name;$('varBtn').textContent='Variante: '+V.name;
+  ready=true;render();
+}
+function openVar(){
+  $('pan').innerHTML=`<div class="ph"><h2 id="setT">Variante</h2><button class="xbtn" id="setX">Chiudi</button></div><p class="note">Cambiando variante parte una nuova partita.${S.live?' Nella partita live la variante la decide chi avvia la partita.':''}</p><div class="profs">${Object.values(YZ.VARIANTS).map(W=>{const st=(window.STATS||{})[W.id];const soon=W.id==='maxi'&&!st;return `<button data-var="${W.id}" aria-pressed="${W.id===V.id}"${soon?' disabled':''}><b>${W.name}${soon?' · in arrivo':''}</b><span>${RULES[W.id].d}${st?` Media ottimale ${fmt(st.mean)}.`:''}</span></button>`}).join('')}</div>`;
+  $('sheet').classList.add('open');$('setX').focus();
+}
+function openRules(id){
+  id=id||V.id;const R=RULES[id];
+  $('pan').innerHTML=`<div class="ph"><h2 id="setT">Regole</h2><button class="xbtn" id="setX">Chiudi</button></div><div class="ch">${Object.keys(RULES).map(k=>`<button data-rules="${k}" aria-pressed="${k===id}">${RULES[k].t}</button>`).join('')}</div><h3 style="color:var(--ink);font-size:24px">${R.t}</h3><p>${R.d}</p><ol class="rl">${R.r.map(x=>`<li>${x}</li>`).join('')}</ol>${(window.STATS||{})[id]?`<p class="note">Con la strategia ottimale si fanno in media ${fmt(STATS[id].mean)} punti (mediana ${STATS[id].med}).</p>`:''}`;
+  $('sheet').classList.add('open');$('setX').focus();
+}
+$('varBtn').addEventListener('click',openVar);$('rulesBtn').addEventListener('click',()=>openRules());
+$('sheet').addEventListener('click',e=>{const vb=e.target.closest('[data-var]');if(vb){closeSet();if(vb.dataset.var!==V.id||inGame())setVariant(vb.dataset.var);return}
+  const rb=e.target.closest('[data-rules]');if(rb)openRules(rb.dataset.rules);
+  if(e.target.closest('[data-lbv]')){LBV=e.target.closest('[data-lbv]').dataset.lbv;openLB()}});
+
+// ---------- trofei e classifiche ----------
+const winsG=pr=>{try{return JSON.parse(localStorage.getItem('yatzy-vittorie-'+pr)||'[]')}catch(e){return[]}};
+function addWin(k){if(!S.prof)return;try{const w=winsG(S.prof);if(!w.includes(k)){w.push(k);localStorage.setItem('yatzy-vittorie-'+S.prof,JSON.stringify(w))}}catch(e){}}
+const vv=r=>r.v2??r.v*10;
+const TROPHIES=[
+ ['Prima partita','Una partita senza consigli',H=>H.length>=1],
+ ['Abitudinario','10 partite senza consigli',H=>H.length>=10],
+ ['Veterano','50 partite senza consigli',H=>H.length>=50],
+ ['Bonus!','Prendi il bonus della parte superiore',H=>H.some(r=>r.bon)],
+ ['Cinque uguali','Segna Yatzy, Yahtzee o Maxi Yatzy',H=>H.some(r=>r.yz)],
+ ['Senza zeri','Nessuna casella a zero',H=>H.some(r=>r.zeros===0)],
+ ['Partitona','Meglio del 90% delle partite di un giocatore perfetto',H=>H.some(r=>r.pct>=90)],
+ ['Leggendaria','Meglio del 99% delle partite perfette',H=>H.some(r=>r.pct>=99)],
+ ['Mano ferma','Voto almeno 85',H=>H.some(r=>vv(r)>=85)],
+ ['Maestro','Voto almeno 95',H=>H.some(r=>vv(r)>=95)],
+ ['Partita perfetta','Voto 100',H=>H.some(r=>vv(r)>=100)],
+ ['In forma','Tre partite di fila con voto almeno 80',H=>H.some((r,i)=>i>=2&&[H[i-2],H[i-1],r].every(x=>vv(x)>=80))],
+ ['Baciato dalla fortuna','Fortuna di almeno +60',H=>H.some(r=>r.luck>=60)],
+ ['Contro tutto','Fortuna −40 o peggio ma voto almeno 80',H=>H.some(r=>r.luck<=-40&&vv(r)>=80)],
+ ['Cento in Chance','La Yatzy da 100 nella Chance (regole di casa)',H=>H.some(r=>r.c100)],
+ ['Esploratore','Gioca tutte e cinque le varianti',H=>new Set(H.map(r=>r.var||'casa')).size>=5],
+ ['Campione della serata','Vinci una partita live',(H,w)=>w>=1],
+ ['Re del tavolo','Vinci 5 partite live',(H,w)=>w>=5]];
+let LBV=null;
+function openLB(){
+  LBV=LBV||V.id;
+  const rows=PROFS.map(pr=>{const all=histG(pr),H=all.filter(r=>(r.var||'casa')===LBV),n=H.length,w=winsG(pr).length,tr=TROPHIES.filter(t=>t[2](all,w)).length;
+    return{pr,n,rec:n?Math.max(...H.map(r=>r.tot)):null,avg:n?H.reduce((a,r)=>a+r.tot,0)/n:null,vm:n?H.reduce((a,r)=>a+vv(r),0)/n:null,vb:n?Math.max(...H.map(vv)):null,lk:n?H.reduce((a,r)=>a+r.luck,0)/n:null,w,tr}}).sort((a,b)=>(b.vm??-1)-(a.vm??-1));
+  const tab=(title,f)=>`<h3>${title}</h3><ol class="lbo">${rows.slice().sort((a,b)=>(f(b)??-1e9)-(f(a)??-1e9)).map(r=>`<li><b>${r.pr}</b><span>${f(r)==null?'—':typeof f(r)==='number'&&!Number.isInteger(f(r))?fmt(f(r)):f(r)}</span></li>`).join('')}</ol>`;
+  $('pan').innerHTML=`<div class="ph"><h2 id="setT">Classifiche e trofei</h2><button class="xbtn" id="setX">Chiudi</button></div>
+   <p class="note">Contano le partite senza consigli salvate su questo dispositivo.</p>
+   <div class="ch">${Object.values(YZ.VARIANTS).map(W=>`<button data-lbv="${W.id}" aria-pressed="${W.id===LBV}">${W.name}</button>`).join('')}</div>
+   <div class="lbg">${tab('Voto medio',r=>r.vm==null?null:Math.round(r.vm))}${tab('Record',r=>r.rec)}${tab('Punteggio medio',r=>r.avg)}${tab('Miglior voto',r=>r.vb)}${tab('Fortuna media',r=>r.lk)}${tab('Partite giocate',r=>r.n)}${tab('Vittorie live',r=>r.w)}${tab('Trofei',r=>r.tr)}</div>
+   ${PROFS.map(pr=>{const all=histG(pr),w=winsG(pr).length;return `<h3>Trofei di ${pr} (${TROPHIES.filter(t=>t[2](all,w)).length}/${TROPHIES.length})</h3><div class="trs">${TROPHIES.map(t=>{const ok=t[2](all,w);return `<div class="tro${ok?' ok':''}"><b>${t[0]}</b><em>${ok?'Sbloccato':'Da sbloccare'}</em><span>${t[1]}</span></div>`}).join('')}</div>`}).join('')}`;
+  $('sheet').classList.add('open');$('setX').focus();
+}
+$('lbBtn').addEventListener('click',()=>{LBV=V.id;openLB()});
+
+// ---------- statistiche simulate ----------
+let STV=V.id;
+function renderStats(){
+  const st=(window.STATS||{})[STV],W=YZ.VARIANTS[STV];
+  $('stTabs').innerHTML=Object.values(YZ.VARIANTS).map(x=>`<button data-stv="${x.id}" aria-pressed="${x.id===STV}">${x.name}</button>`).join('');
+  if(!st){$('stNote').textContent='Statistiche di questa variante in arrivo.';$('kpi').innerHTML='';$('tb').innerHTML='';$('stDist').innerHTML='';return}
+  $('stNote').textContent=`${W.name}: ${RULES[STV].d}${st.note?' '+st.note:''}`;
+  const K=[[fmt(st.mean),'punteggio medio'],[st.med,'punteggio mediano'],[`${st.p10} – ${st.p90}`,'80% delle partite'],[fmt(st.bonus)+'%','bonus preso'],[fmt(st.y50)+'%',W.names[W.yz]+' segnata'],[st.best,'partita migliore'],[st.worst,'partita peggiore'],[fmt(st.zmean),'caselle a zero, media']];
+  if(W.rule===0)K.splice(5,0,[fmt(st.u100)+'%','Yatzy da 100 in Chance']);
+  if(W.rule===3)K.splice(5,0,[fmt(st.u100)+'%','almeno un bonus Yahtzee']);
+  $('kpi').innerHTML=K.map(([b,l])=>`<div><b>${b}</b><span>${l}</span></div>`).join('');
+  $('tb').innerHTML=W.names.map((nm,i)=>W.hidden.includes(i)?'':`<tr><td>${nm}</td><td>${fmt(st.box[i])}</td><td>${fmt(st.boxz[i])}%<span class="bar" style="width:${st.boxz[i]*0.9}px"></span></td><td>${fmt(st.t[i])}</td></tr>`).join('');
+  drawStat();
+}
+function drawStat(){
+  const f=$('stDist'),st=(window.STATS||{})[STV];if(!f||!st)return;const W=f.clientWidth,H=f.clientHeight,pl=8,pr=8,pt=12,pb=26,bw=5,x0=Math.floor(st.p01/10)*10,x1=Math.ceil((st.lo+st.h.length)/10)*10;
+  const bins=[];for(let a=x0;a<x1;a+=bw){let c=0;for(let v=a;v<a+bw;v++){const i=v-st.lo;if(i>=0&&i<st.h.length)c+=st.h[i]}bins.push(c)}
+  const m=Math.max(...bins),X=v=>pl+(v-x0)/(x1-x0)*(W-pl-pr),Y=c=>H-pb-c/m*(H-pb-pt);
+  const stp=(x1-x0)>300?(W<520?100:50):(W<520?50:25),ticks=[];for(let t=Math.ceil(x0/stp)*stp;t<=x1;t+=stp)ticks.push(t);
+  f.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="distribuzione dei punteggi">${bins.map((c,i)=>`<rect x="${X(x0+i*bw)+0.5}" y="${Y(c)}" width="${Math.max(1,X(x0+bw)-X(x0)-1)}" height="${H-pb-Y(c)}" fill="var(--felt)" opacity=".7"/>`).join('')}${ticks.map(t=>`<text x="${X(t)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${t}</text>`).join('')}</svg>`;
+}
+$('stTabs').addEventListener('click',e=>{const b=e.target.closest('[data-stv]');if(b){STV=b.dataset.stv;renderStats()}});
+new ResizeObserver(drawStat).observe($('stDist'));
+renderStats();
 
 render();
-(async()=>{
-  try{
-    const res=await fetch('E.b64.txt');if(!res.ok)throw new Error(res.status);
-    const len=+res.headers.get('Content-Length')||0, rd=res.body.getReader(), parts=[];let got=0;
-    for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('advE').textContent=`Ricevuti ${(got/1048576).toFixed(1)} MB${len?' di '+(len/1048576).toFixed(1):''}`}
-    let raw=new Uint8Array(got),o=0;for(const p of parts){raw.set(p,o);o+=p.length}
-    const bin=atob(new TextDecoder().decode(raw).trim());let buf=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);
-    if(buf[0]===0x1f&&buf[1]===0x8b){const ds=new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));buf=new Uint8Array(await new Response(ds).arrayBuffer())}
-    YZ.setTable(new Uint16Array(buf.buffer,buf.byteOffset,buf.byteLength>>1));ready=true;render();
-  }catch(err){$('advK').textContent='Errore';$('advH').textContent='Non riesco a caricare la tabella della strategia.';$('advE').textContent=String(err)}
-})();
+setVariant(S.var,true);
 }
 </script>
 </body>
