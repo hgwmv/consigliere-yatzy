@@ -24,6 +24,55 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .band{padding:clamp(20px,4vw,48px) max(4vw,14px)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<style>
+/* Consigliere 2.0 — tavolo di gioco affiancato */
+.play-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;min-height:100vh;max-width:1600px;margin:0 auto}
+.play-left{min-width:0;border-right:1px solid var(--line);display:flex;flex-direction:column}
+.play-left .band,.score-band{padding:clamp(12px,2vw,28px)}
+.play-left .wrap,.score-band .wrap{max-width:none;width:100%}
+.play-left .tray{flex:0 0 auto}
+.play-left .advice{flex:1 1 auto}
+.score-band{min-width:0;display:flex;align-items:flex-start}
+.score-band .card{gap:0 clamp(10px,2vw,24px)}
+@media(min-width:701px){
+ .play-left .dice{max-width:min(100%,620px);gap:clamp(8px,1.4vw,16px);margin:clamp(16px,3vh,28px) auto 10px}
+ .play-left .ctrl{gap:8px;margin-top:clamp(18px,3vh,30px)}
+ .score-band .row{min-height:44px}
+}
+@media(max-width:700px){
+ html,body{min-height:100%;overflow-x:hidden}
+ .play-layout{height:100dvh;min-height:0;grid-template-columns:1fr;grid-template-rows:48dvh 52dvh;overflow:hidden}
+ .play-left{border-right:0;border-bottom:1px solid var(--line);overflow:hidden}
+ .play-left .tray{padding:8px 12px 6px;overflow:hidden}
+ .play-left .top{gap:4px;align-items:center}
+ .play-left .top h1{font-size:clamp(23px,6vw,30px)}
+ .play-left .top p{font-size:11px}
+ .play-left .tbtns{gap:4px}
+ .play-left .tbtn{min-height:32px;padding:0 8px;font-size:12px}
+ .play-left .btn{min-height:34px;padding:0 10px;font-size:12px}
+ .play-left .btn.main{min-width:92px;font-size:14px}
+ .play-left .dice{max-width:min(100%,390px);gap:clamp(5px,2vw,10px);margin:10px auto 4px}
+ .play-left .die.held{transform:translateY(-3px)}
+ .play-left .die.held::after{bottom:-14px;font-size:10px}
+ .play-left .ctrl{gap:5px;margin-top:12px}
+ .play-left .rolls{font-size:11px}
+ .play-left .rolls i{width:9px;height:9px}
+ .play-left .hintline{font-size:11px;margin:5px 0 0;min-height:0}
+ .play-left #profline{display:none!important}
+ .play-left .advice{display:none}
+ .score-band{padding:7px 9px 5px;overflow:hidden;display:block}
+ .score-band .card{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:0 8px}
+ .score-band .card h3{font-size:16px;margin:0 0 3px}
+ .score-band .row{grid-template-columns:minmax(0,1fr) auto 25px;gap:3px;min-height:25px;padding:0 3px;font-size:12px;line-height:1.15}
+ .score-band .row .pv{font-size:10px}
+ .score-band .row .pt{font-size:13px}
+ .score-band .sum{padding:4px 3px;font-size:11px;line-height:1.1}
+ .score-band .tot{font-size:17px}
+ .score-band .tools{gap:5px;margin-top:6px;align-items:center}
+ .score-band .tools .tbtn{min-height:30px;padding:0 8px;font-size:11px}
+ .score-band #lost{font-size:10px!important}
+}
+</style>
 </head>
 <body>
 
@@ -54,6 +103,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .seg button.on{background:#fff;color:var(--felt);font-weight:700}
 .hintline{text-align:center;font-size:14px;opacity:.85;margin:12px 0 0;min-height:21px}
 </style>
+<main class="play-layout"><div class="play-left">
 <header class="tray band" id="trayband">
  <div class="wrap">
   <div class="top"><h1>Consigliere Yatzy</h1><p id="varLine">Strategia ottimale · regole di casa</p><div class="tbtns"><button class="btn" id="varBtn" aria-haspopup="dialog">Variante</button><button class="btn" id="rulesBtn" aria-haspopup="dialog">Regole</button><button class="btn" id="setBtn" aria-haspopup="dialog">Impostazioni</button></div></div>
@@ -71,6 +121,15 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <p class="hintline" id="hintline">Tocca un dado per tenerlo. Tocca una casella del blocchetto per segnare.</p>
  </div>
 </header>
+<section class="advice band" aria-live="polite">
+ <div class="wrap adv">
+  <div><p class="kicker" id="advK">Caricamento</p><h2 class="big" id="advH">Carico la strategia…</h2><p class="exp" id="advE"></p><p class="fb hidden" id="fb"></p></div>
+  <div><p class="kicker" id="altK"></p><ul class="alts" id="alts"></ul></div>
+ </div>
+ <div class="wrap rev hidden" id="rev"></div>
+</section>
+</div>
+
 
 <style>
 .advice{background:var(--paper);border-bottom:1px solid var(--line)}
@@ -104,13 +163,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .rev details{margin-top:16px}.rev summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
 .rev li b{color:var(--bad);font-variant-numeric:tabular-nums;white-space:nowrap}.rev .w{color:var(--mute);font-size:14px;grid-column:1/-1}
 </style>
-<section class="advice band" aria-live="polite">
- <div class="wrap adv">
-  <div><p class="kicker" id="advK">Caricamento</p><h2 class="big" id="advH">Carico la strategia…</h2><p class="exp" id="advE"></p><p class="fb hidden" id="fb"></p></div>
-  <div><p class="kicker" id="altK"></p><ul class="alts" id="alts"></ul></div>
- </div>
- <div class="wrap rev hidden" id="rev"></div>
-</section>
+
 
 <style>
 .card{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(16px,4vw,48px)}
@@ -148,6 +201,18 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .code{font:700 28px/1 "Barlow Condensed",sans-serif;letter-spacing:.08em}
 .inp{font:inherit;font-size:20px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:10ch;text-transform:uppercase;letter-spacing:.1em}
 </style>
+
+
+<section class="band score-band">
+ <div class="wrap">
+  <div class="card">
+   <div><h3>Sopra</h3><div id="up"></div><div class="sum"><span>Totale sopra <small id="upNeed"></small></span><span id="upT">0</span></div><div class="sum"><span id="bonL">Bonus (≥ 63)</span><span id="bon">0</span></div></div>
+   <div><h3>Sotto</h3><div id="lo"></div><div class="sum" id="exRow" hidden><span>Bonus Yahtzee</span><span id="exT">0</span></div><div class="sum tot"><span>Totale</span><span id="tot">0</span></div></div>
+  </div>
+  <div class="tools"><button class="tbtn" id="undo">Annulla ultima mossa</button><button class="tbtn" id="newg">Nuova partita</button><button class="tbtn" id="lbBtn">Classifiche e trofei</button><span id="lost" style="align-self:center;color:var(--mute);font-size:15px"></span></div>
+ </div>
+</section>
+</main>
 <section class="live band" id="liveSec" hidden>
  <div class="wrap">
   <div class="lh"><h2 id="liveT">Partita live</h2><span class="pill" id="livePill"><i></i><span>Non connesso</span></span></div>
@@ -155,16 +220,6 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <div class="pls" id="livePl"></div>
   <div id="liveSerie"></div>
   <div class="ltools"><button class="tbtn" id="liveShare">Copia link della stanza</button><button class="tbtn" id="liveNext">Prossima partita della serie</button><button class="tbtn" id="liveExit">Esci dalla stanza</button></div>
- </div>
-</section>
-
-<section class="band">
- <div class="wrap">
-  <div class="card">
-   <div><h3>Sopra</h3><div id="up"></div><div class="sum"><span>Totale sopra <small id="upNeed"></small></span><span id="upT">0</span></div><div class="sum"><span id="bonL">Bonus (≥ 63)</span><span id="bon">0</span></div></div>
-   <div><h3>Sotto</h3><div id="lo"></div><div class="sum" id="exRow" hidden><span>Bonus Yahtzee</span><span id="exT">0</span></div><div class="sum tot"><span>Totale</span><span id="tot">0</span></div></div>
-  </div>
-  <div class="tools"><button class="tbtn" id="undo">Annulla ultima mossa</button><button class="tbtn" id="newg">Nuova partita</button><button class="tbtn" id="lbBtn">Classifiche e trofei</button><span id="lost" style="align-self:center;color:var(--mute);font-size:15px"></span></div>
  </div>
 </section>
 
