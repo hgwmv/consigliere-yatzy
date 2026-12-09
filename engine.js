@@ -91,7 +91,7 @@
       case 'full': return E[(((mask << 6) | up) << 1) | yf] / 100;
       case 'yahtzee': { const m = (mask & 63) | ((mask >> 8) << 6); return E[(((m << 6) | up) << 1) | yf] / 100; }
       case 'forced': { let k = 0; while (mask >> k & 1) k++; return E[((k * 64 + up) << 1) | yf] / 100; }
-      case 'maxi': return (E[mask >> 6] + E[16384 + (mask & 63) * 85 + up]) / 100;
+      case 'maxi': { const l = mask >> 6; let pc = 0; for (let x = l; x; x &= x - 1) pc++; return (E[l] + E[16384 + (pc * 64 + (mask & 63)) * 85 + up]) / 100; }
     }
   }
   // opzioni consentite per un lancio finale: [{cat, pts, extra}]

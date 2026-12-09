@@ -6,6 +6,7 @@ solo con la prima da 50).
 
 - `index.html` – la pagina: consigli, allenamento, modalità senza consigli con voto e fortuna, profili, partita live
 - `engine.js` – motore della strategia (stessa programmazione dinamica del solver in C)
-- `E.b64.txt` – tabella dei valori attesi di tutti gli stati (gzip + base64)
+- `E*.b64.txt` – tabelle dei valori attesi per ogni variante (gzip + base64): regole di casa, Yatzy scandinavo, Yahtzee classico, Yatzy forzato, Maxi Yatzy (approssimata)
+- `stats.js` – statistiche di un milione di partite simulate per variante
 
 La partita live sincronizza i telefoni tramite il servizio pubblico ntfy.sh, con un argomento casuale per stanza.
