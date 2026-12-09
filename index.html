@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consigliere Yatzy</title>
+<meta name="claude:search" content="Consigliere per Yatzy con la strategia ottimale calcolata esattamente: si tirano o si inseriscono i dadi e la pagina dice quali tenere e in quale casella segnare, con il punteggio atteso di ogni scelta. Ha un blocchetto segnapunti, una modalità allenamento che misura gli errori e le statistiche di un milione di partite simulate. In modalità senza consigli, a fine partita dà un voto, stima la fortuna e mostra dove si colloca il punteggio nella distribuzione. Simile a un solver o a un trainer di Yahtzee.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: preciso e da tavolo, come un arbitro che sa la matematica.
+   IDEA: il blocchetto segnapunti accanto al vassoio di feltro dei dadi.
+   PICTURE: il vassoio bordeaux con cinque dadi grandi, cliccabili.
+   COLOUR and TYPE: feltro bordeaux, carta bianca, inchiostro nero, giallo per la mossa giusta; Barlow Condensed + Barlow.
+   LAYOUT: vassoio in alto, consiglio subito sotto, blocchetto, poi le statistiche. */
+:root{color-scheme:light dark;--bg:light-dark(#f3f1ee,#0e0b0c);--paper:light-dark(#fff,#1b1718);--ink:light-dark(#141213,#f1ecec);--mute:light-dark(#6b6466,#a89fa1);--line:light-dark(#e2dcdc,#352d2f);--felt:light-dark(#6d1020,#4a0b16);--felt2:light-dark(#560a18,#380810);--acc:#ffc21a;--good:light-dark(#0b7a43,#4fd08b);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1040px;margin:0 auto}
+.band{padding:clamp(20px,4vw,48px) max(4vw,14px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.tray{background:radial-gradient(120% 90% at 50% 0%,var(--felt),var(--felt2));color:#fff}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.top h1{font-size:clamp(32px,6vw,46px)}
+.top p{margin:0;opacity:.8;font-size:14px}
+.dice{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(8px,2vw,18px);margin:22px auto 10px;max-width:560px}
+.die{aspect-ratio:1;border:0;padding:0;background:none;position:relative;transition:transform .18s}
+.die svg{width:100%;height:100%;display:block;filter:drop-shadow(0 6px 6px rgba(0,0,0,.35))}
+.die.held{transform:translateY(-8px)}
+.die.held::after{content:"tenuto";position:absolute;left:0;right:0;bottom:-24px;font-size:13px;font-weight:600;color:var(--acc)}
+.die.tip svg{outline:4px solid var(--acc);outline-offset:3px;border-radius:18%}
+.die.roll svg{animation:spin .35s ease-out}
+@keyframes spin{from{transform:rotate(-25deg) scale(.85)}to{transform:none}}
+.ctrl{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center;margin-top:28px}
+.btn{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;font-weight:600}
+.btn.main{background:var(--acc);color:#1a1200;border-color:var(--acc);min-width:150px;font-size:17px}
+.btn[disabled]{opacity:.4;cursor:default}
+.btn[aria-pressed=true]{background:#fff;color:var(--felt)}
+.rolls{display:flex;gap:6px;align-items:center;font-size:14px}
+.rolls i{width:12px;height:12px;border-radius:50%;border:2px solid #fff;display:inline-block}
+.rolls i.on{background:#fff}
+.seg{display:none;gap:6px}.edit .seg{display:flex}
+.seg button{min-width:44px;min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff}
+.seg button.on{background:#fff;color:var(--felt);font-weight:700}
+.hintline{text-align:center;font-size:14px;opacity:.85;margin:12px 0 0;min-height:21px}
+</style>
+<header class="tray band" id="trayband">
+ <div class="wrap">
+  <div class="top"><h1>Consigliere Yatzy</h1><p>Strategia ottimale esatta · regole di casa</p><button class="btn" id="setBtn" aria-haspopup="dialog">Impostazioni</button></div>
+  <div class="dice" id="dice"></div>
+  <div class="ctrl">
+   <div class="rolls" id="rolls" aria-label="lanci fatti"></div>
+   <button class="btn main" id="rollBtn">Tira</button>
+   <button class="btn" id="editBtn" aria-pressed="false">Inserisci dadi</button>
+   <button class="btn" id="trainBtn" aria-pressed="false">Allenamento</button>
+   <button class="btn" id="blindBtn" aria-pressed="false">Senza consigli</button>
+   <button class="btn" id="liveBtn" aria-pressed="false">Partita live</button>
+   <div class="seg" id="seg"><button data-r="1">1°</button><button data-r="2">2°</button><button data-r="3">3°</button></div>
+  </div>
+  <p class="hintline" id="profline" hidden></p>
+  <p class="hintline" id="hintline">Tocca un dado per tenerlo. Tocca una casella del blocchetto per segnare.</p>
+ </div>
+</header>
+
+<style>
+.advice{background:var(--paper);border-bottom:1px solid var(--line)}
+.adv{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);align-items:start}
+@media(max-width:700px){.adv{grid-template-columns:1fr}}
+.kicker{font-size:14px;color:var(--mute);margin:0 0 6px}
+.big{font-size:clamp(30px,5vw,44px)}
+.big b{background:var(--acc);color:#1a1200;padding:0 .18em;border-radius:6px}
+.exp{margin:10px 0 0;font-size:17px}.exp strong{font-variant-numeric:tabular-nums}
+.alts{list-style:none;margin:0;padding:0}
+.alts li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.alts li:first-child{font-weight:600}
+.alts span:last-child{white-space:nowrap;color:var(--mute)}
+.fb{margin:14px 0 0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);font-size:15px}
+.fb.ok{border-color:var(--good);color:var(--good)}.fb.ko{border-color:var(--bad);color:var(--bad)}
+.hidden{display:none}
+.rev{margin-top:26px}.rev h3{font-size:24px;margin-bottom:6px}.rev ol{margin:0;padding:0;list-style:none}
+.rev li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;padding:10px 0;border-bottom:1px solid var(--line)}
+.rep h3{font-size:24px;margin:28px 0 8px}
+.vt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}@media(max-width:700px){.vt{grid-template-columns:1fr}}
+.vt>div{border-top:4px solid var(--felt);padding-top:8px}.vt p{margin:2px 0;font-size:15px}.vbig{font:700 clamp(40px,7vw,56px)/1 "Barlow Condensed",sans-serif}
+.eq{font-size:17px;margin:16px 0 4px;font-variant-numeric:tabular-nums}.eq .g{color:var(--good);font-weight:600}.eq .r{color:var(--bad);font-weight:600}
+.fig{position:relative}.fig>svg{position:absolute;inset:0;width:100%;height:100%;color:var(--ink)}
+.dist{height:250px;margin-top:6px}
+.tt{display:grid;gap:2px}.tr{display:grid;grid-template-columns:24px minmax(0,1.3fr) minmax(0,1.5fr) 52px 46px;gap:8px;align-items:center;font-size:14px;font-variant-numeric:tabular-nums;padding:3px 0;border-bottom:1px solid var(--line)}
+.tr .tn em{font-style:normal;color:var(--mute)}.lb{position:relative;height:14px;background:linear-gradient(var(--line),var(--line)) 50% 0/1px 100% no-repeat}.lb i{position:absolute;top:2px;bottom:2px;border-radius:3px}
+.lv{text-align:right}.ls{text-align:right;color:var(--bad)}
+.cur{padding-left:20px}.cur li{margin:6px 0}
+.bd{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;padding:2px 9px 2px 6px;border-radius:999px;white-space:nowrap;vertical-align:1px;margin-right:4px}.bd i{font-style:normal;font-weight:700}
+.grs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 16px;margin:12px 0 18px}.grs div{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.grs b{font-size:20px;font-variant-numeric:tabular-nums}
+.rev details{margin-top:16px}.rev summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+.rev li b{color:var(--bad);font-variant-numeric:tabular-nums;white-space:nowrap}.rev .w{color:var(--mute);font-size:14px;grid-column:1/-1}
+</style>
+<section class="advice band" aria-live="polite">
+ <div class="wrap adv">
+  <div><p class="kicker" id="advK">Caricamento</p><h2 class="big" id="advH">Carico la strategia…</h2><p class="exp" id="advE"></p><p class="fb hidden" id="fb"></p></div>
+  <div><p class="kicker" id="altK"></p><ul class="alts" id="alts"></ul></div>
+ </div>
+ <div class="wrap rev hidden" id="rev"></div>
+</section>
+
+<style>
+.card{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(16px,4vw,48px)}
+@media(max-width:700px){.card{grid-template-columns:1fr}}
+.card h3{font-size:22px;margin:4px 0 8px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto 64px;gap:10px;align-items:center;width:100%;min-height:48px;padding:4px 8px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left}
+.row:hover:not([disabled]){background:var(--paper)}
+.row .pv{color:var(--mute);font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.row .pt{text-align:right;font-weight:600;font-size:18px;font-variant-numeric:tabular-nums}
+.row.best{background:color-mix(in srgb,var(--acc) 28%,transparent)}
+.row.done .nm{color:var(--mute)}
+.row input,.row select{width:64px;font:inherit;font-size:16px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);text-align:right}
+.sum{display:flex;justify-content:space-between;padding:10px 8px;font-weight:600;border-bottom:2px solid var(--ink);font-variant-numeric:tabular-nums}
+.tot{font-size:clamp(26px,4vw,34px);font-family:"Barlow Condensed",sans-serif}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.tbtn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--paper)}
+</style>
+<style>
+.live{background:var(--bg);border-bottom:1px solid var(--line)}
+.lh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.lh h2{font-size:clamp(26px,4vw,34px)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--mute)}.pill i{width:10px;height:10px;border-radius:50%;background:var(--mute)}
+.pill.on i{background:var(--good)}.pill.err i{background:var(--bad)}
+.pls{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:14px}
+.pc{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.pc.me{border:2px solid var(--felt)}
+.pc h4{margin:0;display:flex;justify-content:space-between;align-items:baseline;font:700 24px/1.1 "Barlow Condensed",sans-serif}
+.pc h4 small{font:500 14px Barlow,sans-serif;color:var(--mute)}
+.pc .tt2{font:700 40px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.pc p{margin:4px 0 0;font-size:14px;color:var(--mute)}
+.md{display:flex;gap:4px;margin-top:8px}.md span{width:28px;height:28px;display:block}
+.upb{height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden}.upb i{display:block;height:100%;background:var(--felt)}
+.ltools{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
+.ban{margin-top:12px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--acc) 25%,transparent)}
+.code{font:700 28px/1 "Barlow Condensed",sans-serif;letter-spacing:.08em}
+.inp{font:inherit;font-size:20px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:10ch;text-transform:uppercase;letter-spacing:.1em}
+</style>
+<section class="live band" id="liveSec" hidden>
+ <div class="wrap">
+  <div class="lh"><h2 id="liveT">Partita live</h2><span class="pill" id="livePill"><i></i><span>Non connesso</span></span></div>
+  <div id="liveBan"></div>
+  <div class="pls" id="livePl"></div>
+  <div id="liveSerie"></div>
+  <div class="ltools"><button class="tbtn" id="liveShare">Copia link della stanza</button><button class="tbtn" id="liveNext">Prossima partita della serie</button><button class="tbtn" id="liveExit">Esci dalla stanza</button></div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap">
+  <div class="card">
+   <div><h3>Sopra</h3><div id="up"></div><div class="sum"><span>Totale sopra <small id="upNeed"></small></span><span id="upT">0</span></div><div class="sum"><span>Bonus (≥ 63)</span><span id="bon">0</span></div></div>
+   <div><h3>Sotto</h3><div id="lo"></div><div class="sum tot"><span>Totale</span><span id="tot">0</span></div></div>
+  </div>
+  <div class="tools"><button class="tbtn" id="undo">Annulla ultima mossa</button><button class="tbtn" id="newg">Nuova partita</button><span id="lost" style="align-self:center;color:var(--mute);font-size:15px"></span></div>
+ </div>
+</section>
+
+<style>
+.stats{background:var(--paper);border-top:1px solid var(--line)}
+.stats h2{font-size:clamp(28px,4vw,38px);margin-bottom:8px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px;margin:20px 0}
+.kpi div{border-top:3px solid var(--felt);padding-top:8px}
+.kpi b{display:block;font:700 clamp(28px,4vw,36px)/1 "Barlow Condensed",sans-serif}
+.kpi span{font-size:14px;color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{font-size:14px;color:var(--mute);font-weight:500}
+.bar{display:inline-block;height:8px;background:var(--felt);border-radius:4px;vertical-align:middle;margin-left:6px}
+.note{font-size:14px;color:var(--mute);max-width:70ch}
+@media(max-width:600px){table{font-size:13px}.bar{display:none}}
+</style>
+<section class="stats band">
+ <div class="wrap">
+  <h2>Cosa dicono 1.000.000 di partite giocate in modo ottimale</h2>
+  <p class="note">La strategia massimizza il punteggio medio. Regole: bonus 35 a 63, tris e poker sommano tutti i dadi, full 25, scale 30 e 40, coppie contate sui soli dadi della coppia, seconda Yatzy da 100 in Chance solo con la prima da 50.</p>
+  <div class="kpi" id="kpi"></div>
+  <div class="scroll"><table><thead><tr><th>Casella</th><th>Media punti</th><th>Segnata a zero</th><th>Turno medio</th></tr></thead><tbody id="tb"></tbody></table></div>
+  <p class="note">Il turno medio dice quando la casella viene usata: Chance, Yatzy e Poker restano per ultime perché fanno da cestino, la sezione superiore alta e il full vanno presi presto quando escono.</p>
+ </div>
+</section>
+
+<style>
+.sheet{position:fixed;inset:0;z-index:50;display:none;background:rgba(10,6,7,.55);align-items:flex-end;justify-content:center}
+.sheet.open{display:flex}
+.pan{background:var(--paper);color:var(--ink);width:min(680px,100%);max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px max(4vw,16px) 28px;box-shadow:0 -10px 40px rgba(0,0,0,.3)}
+@media(min-width:760px){.sheet{align-items:center}.pan{border-radius:18px}}
+.ph{display:flex;justify-content:space-between;align-items:center;position:sticky;top:-18px;background:var(--paper);padding:6px 0 10px;z-index:1}
+.ph h2{font-size:30px}
+.pan h3{font-size:20px;margin:18px 0 4px;color:var(--mute)}
+.opt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.opt p{margin:0;font-size:14px;color:var(--mute);grid-column:1}
+.opt>b{font-weight:600}
+.sw{width:52px;height:30px;border-radius:999px;border:0;background:var(--line);position:relative;grid-row:1/3;grid-column:2}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}
+.sw[aria-pressed=true]{background:var(--felt)}.sw[aria-pressed=true]::after{left:25px}
+.ch{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.ch button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+.ch button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--paper);font-weight:600}
+.ch .cs{width:44px;padding:0;border-radius:50%;border:3px solid transparent}
+.ch .cs[aria-pressed=true]{border-color:var(--acc);background:none}
+.ch .cs i{display:block;width:30px;height:30px;margin:auto;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.prev{display:flex;gap:8px;grid-column:1/-1;margin-top:10px;padding:10px;border-radius:12px;background:var(--felt)}
+.prev span{width:44px;height:44px;display:block}
+.xbtn{min-height:44px;min-width:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600}
+.profs{display:grid;gap:10px;margin-top:14px}.profs button{display:grid;text-align:left;gap:2px;min-height:64px;padding:12px 16px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.profs button b{font:700 26px/1.1 "Barlow Condensed",sans-serif}.profs button span{color:var(--mute);font-size:14px}.profs button[aria-pressed=true]{border:2px solid var(--felt)}
+.lnk{background:none;border:0;color:var(--acc);text-decoration:underline;font-weight:600;min-height:32px;padding:0 4px}
+.row.pend{outline:2px solid var(--acc);outline-offset:-2px}
+.dice.big{max-width:740px}
+</style>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="setT">
+ <div class="pan" id="pan"></div>
+</div>
+<script src="engine.js"></script>
+<script>
+{
+const N=YZ.NAMES, $=id=>document.getElementById(id);
+const PIPS={1:[[50,50]],2:[[28,28],[72,72]],3:[[28,28],[50,50],[72,72]],4:[[28,28],[72,28],[28,72],[72,72]],5:[[28,28],[72,28],[50,50],[28,72],[72,72]],6:[[28,26],[72,26],[28,50],[72,50],[28,74],[72,74]]};
+const PDEF={sort:false,confirm:false,preview:true,unhold:false,nAlt:5,sev:'normale',anim:true,dieColor:'avorio',perValue:false,pips:'pallini',felt:'bordeaux',big:false};
+let P=Object.assign({},PDEF);try{Object.assign(P,JSON.parse(localStorage.getItem('yatzy-impostazioni')||'{}'))}catch(e){}
+const saveP=()=>{try{localStorage.setItem('yatzy-impostazioni',JSON.stringify(P))}catch(e){}};
+const DCOL={avorio:['#fbfaf7','#151213'],rosso:['#c8102e','#fff'],nero:['#1d1b1c','#fff'],blu:['#1f4fa3','#fff'],verde:['#1f7a4a','#fff'],oro:['#e8b20e','#1a1200'],viola:['#6b3fa0','#fff']};
+const VCOL={1:['#d64545','#fff'],2:['#ec8a2f','#fff'],3:['#f0c419','#1a1200'],4:['#3aa35b','#fff'],5:['#3477d1','#fff'],6:['#8a4fc7','#fff']};
+const FELT={bordeaux:['#6d1020','#560a18','#4a0b16','#380810'],verde:['#17603d','#0f4a2d','#0d3a25','#082a1a'],blu:['#1b4486','#123266','#0f2850','#0a1c3a'],grafite:['#2c2f35','#1b1d21','#1a1b1f','#0e0f11']};
+const SEVF={morbida:1.6,normale:1,severa:0.6};
+const dieSVG=(v,force)=>{const [bg,pip]=v&&P.perValue?VCOL[v]:DCOL[P.dieColor]||DCOL.avorio;
+  const face=!v?'<text x="50" y="62" text-anchor="middle" font-size="34" fill="#b9b2b2" font-family="Barlow">?</text>':P.pips==='numeri'?`<text x="50" y="69" text-anchor="middle" font-size="54" font-weight="700" fill="${pip}" font-family="Barlow Condensed,sans-serif">${v}</text>`:PIPS[v].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="9" fill="${pip}"/>`).join('');
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="3" y="3" width="94" height="94" rx="18" fill="${v?bg:'#fbfaf7'}"/><rect x="3" y="3" width="94" height="94" rx="18" fill="none" stroke="rgba(0,0,0,.2)" stroke-width="2"/>${face}</svg>`};
+const fmt=x=>x.toLocaleString('it-IT',{minimumFractionDigits:1,maximumFractionDigits:1});
+const fmt2=x=>x.toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+let S={scores:Array(15).fill(null),dice:[0,0,0,0,0],held:[0,0,0,0,0],roll:0,train:false,blind:false,edit:false,lost:0,moves:0,fb:null,log:[],turns:[],gid:Date.now()};
+let hist=[], ready=false, T=null, Tkey='';
+try{const s=JSON.parse(localStorage.getItem('yatzy-cons')||'null');if(s&&s.scores)S=Object.assign(S,s,{edit:false})}catch(e){}
+const save=()=>{try{localStorage.setItem('yatzy-cons',JSON.stringify(S))}catch(e){}};
+
+const state=()=>{let mask=0,upRaw=0;S.scores.forEach((v,i)=>{if(v!==null){mask|=1<<i;if(i<6)upRaw+=v}});return{mask,up:Math.min(63,upRaw),upRaw,yf:S.scores[14]===50?1:0}};
+const total=()=>{const st=state();return S.scores.reduce((a,v)=>a+(v||0),0)+(st.upRaw>=63?35:0)};
+const turnT=st=>{const k=st.mask+'|'+st.up+'|'+st.yf;if(k!==Tkey){T=YZ.turn(st);Tkey=k}return T};
+const diceOK=()=>S.dice.every(v=>v>0);
+const keepStr=k=>k.length?k.join(' '):'niente';
+const turnNo=()=>S.scores.filter(v=>v!==null).length+1;
+
+const ST={"n":1000000,"lo":123,"h":[1,0,0,0,1,0,0,1,1,2,0,3,1,2,1,3,4,1,1,4,5,7,16,12,14,14,12,15,23,23,33,34,36,44,31,39,48,49,57,73,56,84,61,78,63,75,98,108,111,133,148,172,187,247,263,292,286,363,383,406,449,424,448,507,503,535,588,535,542,547,512,554,544,533,542,584,599,657,612,710,717,750,798,792,812,877,979,1004,1022,1068,1214,1124,1344,1470,1568,1666,1849,1979,2301,2445,2707,2987,3216,3404,3679,3854,4113,4188,4487,4366,4220,4040,4144,3929,3706,3582,3550,3447,3480,3528,3729,3806,3956,4118,4143,4456,4536,4727,4936,4899,4978,5048,5173,5091,5197,5291,5122,5214,5429,5515,5743,5965,6330,6762,7224,7670,8198,8490,9202,9667,9679,10048,9764,9625,9681,9300,9012,8712,8607,8478,8571,8664,9075,9317,9591,10204,10496,11293,11720,12607,13127,13650,14128,14789,14934,15249,15265,15258,14738,14129,13602,12590,12041,11111,10105,9079,8243,7228,6395,5866,5372,4914,4742,4608,4477,4535,4506,4758,4697,4802,4627,4415,4364,4334,4121,3994,3705,3504,3398,3345,3354,3292,3489,3504,3707,3782,3912,4357,4531,4809,4924,4995,5209,5397,5423,5474,5404,5172,5179,4852,4580,4311,4076,3777,3378,2981,2652,2371,2006,1773,1376,1205,1029,887,826,698,630,589,622,598,675,627,648,644,613,628,616,677,660,615,603,629,548,617,628,599,631,703,710,767,849,967,1019,1196,1213,1346,1381,1454,1371,1347,1232,1184,1087,938,836,800,767,682,710,675,678,788,750,808,899,939,1010,1077,1147,1139,1178,1251,1326,1351,1257,1232,1161,1083,1039,934,811,710,599,525,392,348,284,225,178,131,108,70,63,37,30,21,14,9,3,5,2,3,1,0,1],"mean":295.79,"med":294.0,"box":[2.04,5.51,9.02,12.56,16.07,19.65,10.8,18.47,22.95,15.04,29.65,34.02,23.6,29.09,19.13],"boxz":[8.8,1.1,0.5,0.3,0.3,0.3,0.1,1.9,2.0,30.9,1.2,14.9,5.6,0.0,61.7],"zeros":[159696,476129,281894,73397,8478,399,7],"upper":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,1,3,2,2,11,15,13,29,51,59,89,132,178,248,350,442,652,823,1063,1321,1585,1851,3044,3335,3640,4694,5135,5266,8122,8153,9921,9993,11281,11186,14629,16154,18254,17457,18110,17972,128176,110302,92243,83178,74682,66666,60723,47985,37765,29625,22024,16142,11825,8044,5563,3775,2406,1483,976,552,301,164,54,33,15,14,8,5,1,2,0,0,0,0,0,0,0,0,0,0,0,0,0],"ny":[596870,311539,81732,9181,644,34],"bonus":80.5,"y50":38.3,"u100":8.3};
+const E0=()=>YZ.ev(0,0,0);
+const pctBelow=x=>{let b=0;ST.h.forEach((c,i)=>{const v=ST.lo+i;if(v<x)b+=c;else if(v===x)b+=c/2});return 100*b/ST.n};
+const pAtLeast=x=>{let b=0;ST.h.forEach((c,i)=>{if(ST.lo+i>=x)b+=c});return b/ST.n};
+const voto=l=>Math.max(1,Math.round(100*Math.exp(-l/40)));
+const votoLbl=v=>v>=95?'Da campione':v>=85?'Ottima':v>=70?'Buona':v>=55?'Discreta':v>=40?'Da rivedere':'Molto imprecisa';
+const lucLbl=p=>p>=90?'Molto fortunata':p>=65?'Fortunata':p>=35?'Nella media':p>=10?'Sfortunata':'Molto sfortunata';
+const sg=x=>(x>=0?'+':'−')+fmt(Math.abs(x));
+const oneIn=p=>p<=0?'mai in un milione di partite':p>=0.995?'praticamente sempre':p>=0.5?`${Math.round(p*100)}% delle volte`:`1 volta su ${Math.round(1/p).toLocaleString('it-IT')}`;
+const PROFS=['Cosimo','Samuele','Niccolò'];
+try{const old=localStorage.getItem('yatzy-storico');if(old&&!localStorage.getItem('yatzy-storico-Cosimo'))localStorage.setItem('yatzy-storico-Cosimo',old);localStorage.removeItem('yatzy-storico')}catch(e){}
+const histG=(pr=S.prof)=>{try{return JSON.parse(localStorage.getItem('yatzy-storico-'+pr)||'[]')}catch(e){return[]}};
+const saveHist=r=>{if(!S.prof||S.saved===S.gid)return;try{const h=histG().filter(x=>x.gid!==r.gid);h.push(r);localStorage.setItem('yatzy-storico-'+S.prof,JSON.stringify(h.slice(-300)));S.saved=S.gid}catch(e){}};
+const resetHist=pr=>{try{localStorage.removeItem('yatzy-storico-'+pr)}catch(e){}};
+let ARM=null;
+const resetBtn=pr=>`<button class="tbtn" data-reset="${pr}">${ARM===pr?'Tocca di nuovo per azzerare':'Azzera storico di '+pr}</button>`;
+let DM=null;
+function reportHTML(){
+  const tot=total(),L=S.log,lost=S.lost,e0=E0(),luck=tot-e0+lost,v=voto(lost),lp=pctBelow(e0+luck),sp=pctBelow(tot);
+  const st=state(),zeros=S.scores.filter(x=>x===0).length,isK=e=>(e.k||(e.me.startsWith('Tieni')?'keep':'score'))==='keep';
+  const prec=Math.round(100*L.filter(e=>e.loss<0.5).length/L.length), hinted=L.filter(e=>e.h).length;
+  DM={tot,clean:Math.round(e0+luck)};
+  saveHist({gid:S.gid,d:new Date().toLocaleDateString('it-IT'),tot,v2:v,luck:+luck.toFixed(1),lost:+lost.toFixed(1),bon:st.upRaw>=63?1:0});
+  const H=histG(),n=H.length,avg=f=>H.reduce((a,r)=>a+f(r),0)/n;
+  const zc=ST.zeros.reduce((a,c,i)=>a+(i<zeros?c:i===zeros?c/2:0),0)/ST.n*100;
+  const uc=ST.upper.reduce((a,c,i)=>a+(i<st.upRaw?c:i===st.upRaw?c/2:0),0)/ST.n*100;
+  const ph=[[1,5],[6,10],[11,15]].map(([a,b])=>L.filter(e=>e.t>=a&&e.t<=b).reduce((x,e)=>x+e.loss,0));
+  const ty=[['Dadi tenuti al 1° lancio',e=>isK(e)&&e.r===1],['Dadi tenuti al 2° lancio',e=>isK(e)&&e.r===2],['Scelta della casella',e=>!isK(e)]].map(([l,f])=>{const m=L.filter(f);return[l,m.length,m.reduce((x,e)=>x+e.loss,0),m.filter(e=>e.loss>=1.5).length]});
+  const T=(S.turns||[]).slice().sort((a,b)=>a.t-b.t), mx=Math.max(10,...T.map(t=>Math.abs(t.luck)));
+  const bestT=T.length?T.reduce((a,b)=>b.luck>a.luck?b:a):null, worstT=T.length?T.reduce((a,b)=>b.luck<a.luck?b:a):null;
+  const worstPh=ph.indexOf(Math.max(...ph)), worstTy=ty.reduce((a,b)=>b[2]>a[2]?b:a);
+  return `<div class="rep">
+  <div class="vt"><div><p class="kicker">Voto della partita${S.prof?' · '+S.prof:''}</p><b class="vbig">${v}<small style="font-size:.45em">/100</small></b><p>${votoLbl(v)} · precisione ${prec}%</p></div>
+   <div><p class="kicker">Fortuna</p><b class="vbig">${sg(luck)}</b><p>${lucLbl(lp)} · più fortunata del ${Math.round(lp)}% delle partite</p></div>
+   <div><p class="kicker">Punteggio</p><b class="vbig">${tot}</b><p>meglio del ${Math.round(sp)}% delle partite di un giocatore perfetto</p></div></div>
+  <p class="eq">${fmt(e0)} attesi all'inizio <span class="g">${sg(luck)} fortuna</span> <span class="r">−${fmt(lost)} errori</span> = <strong>${tot}</strong></p>
+  ${hinted?`<p class="note">${hinted} mosse sono state fatte con i consigli visibili: il voto conta anche quelle.</p>`:''}
+  <h3>Dove si colloca la partita</h3>
+  <div class="fig dist" id="dist"></div>
+  <p class="note">Barre: 1.000.000 di partite giocate in modo perfetto. Linea scura: il tuo punteggio. Linea gialla: quanto avresti fatto in media con la stessa fortuna e zero errori (${DM.clean}). Un giocatore perfetto fa almeno ${tot} punti ${oneIn(pAtLeast(tot))}.</p>
+  <h3>Fortuna ed errori turno per turno</h3>
+  <div class="tt">${T.map(t=>`<div class="tr"><span>${t.t}</span><span class="tn">${N[t.c]} <em>${t.pts}</em></span><span class="lb"><i style="${t.luck>=0?'left:50%':'right:50%'};width:${Math.abs(t.luck)/mx*50}%;background:${t.luck>=0?'var(--good)':'var(--bad)'}"></i></span><span class="lv">${sg(t.luck)}</span><span class="ls">${t.loss>=0.05?'−'+fmt(t.loss):''}</span></div>`).join('')}</div>
+  <p class="note">Barra: fortuna del turno (dadi migliori o peggiori del previsto, in punti attesi). A destra: punti persi per errori nel turno.${bestT?` Turno più fortunato: ${bestT.t} (${sg(bestT.luck)}), più sfortunato: ${worstT.t} (${sg(worstT.luck)}).`:''}</p>
+  <h3>Dove perdi punti</h3>
+  <div class="scroll"><table><thead><tr><th>Fase</th><th>Punti persi</th></tr></thead><tbody>${['Turni 1–5','Turni 6–10','Turni 11–15'].map((l,i)=>`<tr><td>${l}</td><td>${fmt2(ph[i])}</td></tr>`).join('')}</tbody></table></div>
+  <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Decisione</th><th>Mosse</th><th>Punti persi</th><th>Imprecisioni o peggio</th></tr></thead><tbody>${ty.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${fmt2(r[2])}</td><td>${r[3]}</td></tr>`).join('')}</tbody></table></div>
+  <p class="note">${lost<0.05?'Nessun punto perso: niente da correggere.':`Il punto debole di questa partita: ${['l\'inizio','la metà','il finale'][worstPh]} e, come tipo di scelta, ${worstTy[0].toLowerCase()}.`}</p>
+  <h3>Casella per casella</h3>
+  <div class="scroll"><table><thead><tr><th>Casella</th><th>Tu</th><th>Perfetto, media</th><th>Differenza</th><th>Zero nel perfetto</th></tr></thead><tbody>${S.scores.map((x,i)=>`<tr><td>${N[i]}</td><td>${x??'—'}</td><td>${fmt(ST.box[i])}</td><td style="color:${(x??0)>=ST.box[i]?'var(--good)':'var(--bad)'}">${sg((x??0)-ST.box[i])}</td><td>${fmt(ST.boxz[i])}%</td></tr>`).join('')}</tbody></table></div>
+  <h3>Curiosità</h3>
+  <ul class="cur">
+   <li>Sezione superiore: ${st.upRaw} punti, più del ${Math.round(uc)}% delle partite perfette. Bonus ${st.upRaw>=63?'preso':'mancato'}: il giocatore perfetto lo prende nell'${fmt(ST.bonus)}% dei casi.</li>
+   <li>Caselle a zero: ${zeros}, più del ${Math.round(zc)}% delle partite perfette (media 1,3).</li>
+   <li>Yatzy ${S.scores[14]===50?'segnata':'non segnata'}: il giocatore perfetto la segna nel ${fmt(ST.y50)}% delle partite e usa la Chance da 100 nell'${fmt(ST.u100)}%.</li>
+   <li>Mediana del giocatore perfetto: ${ST.med}; media ${fmt(ST.mean)}.</li>
+  </ul>
+  ${S.prof?`<h3>Storico di ${S.prof} (${n} ${n===1?'partita':'partite'})</h3>`:''}${n?`
+  <div class="kpi"><div><b>${Math.round(avg(r=>r.v2??r.v*10))}</b><span>voto medio /100</span></div><div><b>${fmt(avg(r=>r.tot))}</b><span>punteggio medio</span></div><div><b>${sg(avg(r=>r.luck))}</b><span>fortuna media</span></div><div><b>${fmt(avg(r=>r.lost))}</b><span>punti persi a partita</span></div><div><b>${Math.max(...H.map(r=>r.tot))}</b><span>record</span></div></div>
+  <div class="scroll"><table><thead><tr><th>Data</th><th>Punti</th><th>Voto</th><th>Fortuna</th><th>Persi</th></tr></thead><tbody>${H.slice(-10).reverse().map(r=>`<tr><td>${r.d}</td><td>${r.tot}</td><td>${Math.round(r.v2??r.v*10)}</td><td>${sg(r.luck)}</td><td>${fmt(r.lost)}</td></tr>`).join('')}</tbody></table></div>`:''}${S.prof?`<div class="tools">${resetBtn(S.prof)}</div>`:''}
+  <p class="note">Come si calcola: ogni mossa sposta il punteggio atteso. La parte dovuta ai dadi è fortuna, la parte dovuta alle tue scelte rispetto a quella ottimale sono errori; le due insieme danno esattamente il totale. Il voto è 100 × e<sup>−persi/40</sup>: 100 senza errori, 78 con 10 punti persi, 61 con 20, 37 con 40.</p>
+  </div>`;
+}
+function drawDist(){
+  const f=$('dist');if(!f||!DM)return;const W=f.clientWidth,H=f.clientHeight,pl=8,pr=8,pt=26,pb=26,x0=120,x1=465,bw=5;
+  const bins=[];for(let a=x0;a<x1;a+=bw){let c=0;for(let v=a;v<a+bw;v++){const i=v-ST.lo;if(i>=0&&i<ST.h.length)c+=ST.h[i]}bins.push(c)}
+  const m=Math.max(...bins),X=v=>pl+(v-x0)/(x1-x0)*(W-pl-pr),Y=c=>H-pb-c/m*(H-pb-pt);
+  const ticks=(W<520?[150,250,350,450]:[150,200,250,300,350,400,450]);
+  const mk=(v,col,dash,lbl,up)=>{const x=Math.max(pl,Math.min(W-pr,X(v)));const anchor=x>W*0.75?'end':x<W*0.25?'start':'middle';return `<line x1="${x}" x2="${x}" y1="${pt-(up?18:6)}" y2="${H-pb}" stroke="${col}" stroke-width="2.5" ${dash?'stroke-dasharray="5 4"':''}/><text x="${x}" y="${pt-(up?22:10)}" text-anchor="${anchor}" font-size="13" fill="currentColor" font-weight="600">${lbl}</text>`};
+  const close=Math.abs(X(DM.tot)-X(DM.clean))<90;
+  f.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="distribuzione dei punteggi">${bins.map((c,i)=>`<rect x="${X(x0+i*bw)+0.5}" y="${Y(c)}" width="${Math.max(1,X(x0+bw)-X(x0)-1)}" height="${H-pb-Y(c)}" fill="var(--felt)" opacity=".55"/>`).join('')}
+   ${ticks.map(t=>`<text x="${X(t)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${t}</text>`).join('')}
+   ${mk(DM.clean,'#f2b705',1,'Senza errori '+DM.clean,close&&DM.clean>DM.tot)}${mk(DM.tot,'var(--ink)',0,'Tu '+DM.tot,close&&DM.tot>=DM.clean)}</svg>`;
+}
+
+const GR=[[0.05,'Migliore','★','#2e7d32','#fff'],[0.5,'Eccellente','!','#558b2f','#fff'],[1.5,'Buona','✓','#7a8a5a','#fff'],[4,'Imprecisione','?!','#f2b705','#1a1200'],[10,'Errore','?','#e0690b','#fff'],[1e9,'Errore grave','??','#c62828','#fff']];
+const grade=l=>{const f=SEVF[P.sev]||1;return GR.find((g,i)=>l<(i?g[0]*f:g[0]))};
+const badge=g=>`<span class="bd" style="background:${g[3]};color:${g[4]}"><i>${g[2]}</i>${g[1]}</span>`;
+function renderReview(done){
+  const el=$('rev');if(!done||!S.log||!S.log.length){el.className='wrap rev hidden';el.innerHTML='';return}
+  const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const L=S.log, cnt=GR.map(g=>L.filter(e=>grade(e.loss)===g).length);
+  const good=cnt[0]+cnt[1], errs=L.filter(e=>e.loss>=0.05).sort((x,y)=>y.loss-x.loss);
+  const item=e=>`<li><span>${badge(grade(e.loss))} Turno ${e.t}, lancio ${e.r} · dadi <span style="white-space:nowrap">${esc(e.d)}</span><br>Hai scelto: ${esc(e.me)}${e.loss>=0.05?` · meglio: <strong>${esc(e.best)}</strong>`:''}</span><b>${e.loss>=0.005?'−'+fmt2(e.loss):''}</b></li>`;
+  el.className='wrap rev';
+  const R=S.blind?reportHTML():'';
+  el.innerHTML=R+`<h3>Revisione della partita</h3>
+   <p class="note">Precisione: <strong>${Math.round(100*good/L.length)}%</strong> delle mosse migliori o eccellenti · punti attesi persi: <strong>${fmt2(S.lost)}</strong></p>
+   <div class="grs">${GR.map((g,k)=>`<div>${badge(g)}<b>${cnt[k]}</b></div>`).join('')}</div>
+   ${errs.length?`<p class="kicker">Mosse non ottimali, dalla più costosa</p><ol>${errs.map(item).join('')}</ol>`:'<p>Nessuna mossa sotto "Migliore": partita giocata in modo ottimale.</p>'}
+   <details><summary>Tutte le ${L.length} mosse in ordine</summary><ol>${L.map(item).join('')}</ol></details>
+   <p class="note">Soglie in punti attesi persi (valutazione ${P.sev}): Migliore &lt; 0,05 · Eccellente &lt; ${fmt2(.5*SEVF[P.sev])} · Buona &lt; ${fmt2(1.5*SEVF[P.sev])} · Imprecisione &lt; ${fmt2(4*SEVF[P.sev])} · Errore &lt; ${fmt2(10*SEVF[P.sev])} · Errore grave oltre.</p>`;
+  if(R){const f=$('dist');if(f){if(window._ro)window._ro.disconnect();window._ro=new ResizeObserver(drawDist);window._ro.observe(f);drawDist()}}
+}
+
+function analysis(){
+  const st=state(); if(st.mask===32767) return {done:true,st};
+  if(S.roll===0||!diceOK()) return {st,start:true};
+  const t=turnT(st);
+  const cats=YZ.catOptions(st,S.dice);
+  if(S.roll===3) return {st,cats,best:cats[0].val};
+  const keeps=YZ.keepOptions(t,S.dice,S.roll);
+  return {st,cats,keeps,best:keeps[0].val};
+}
+
+function renderDice(anim){
+  const a=ready&&!S.edit&&!S.train&&!S.blind?analysis():null;
+  let tipVals=null;
+  if(a&&a.keeps){tipVals=a.keeps[0].keep.slice()}
+  const tip=S.dice.map(v=>{if(!tipVals)return false;const i=tipVals.indexOf(v);if(i>=0){tipVals.splice(i,1);return true}return false});
+  $('dice').classList.toggle('big',!!P.big);$('dice').innerHTML=S.dice.map((v,i)=>`<button class="die${S.held[i]?' held':''}${tip[i]?' tip':''}${anim&&P.anim&&!S.held[i]?' roll':''}" data-i="${i}" aria-label="dado ${i+1}: ${v||'non tirato'}${S.held[i]?', tenuto':''}">${dieSVG(v)}</button>`).join('');
+  $('rolls').innerHTML='Lancio '+[1,2,3].map(n=>`<i class="${S.roll>=n?'on':''}"></i>`).join('');
+  $('rollBtn').disabled=S.roll>=3||state().mask===32767;
+  $('rollBtn').textContent=S.roll===0?'Tira':S.held.every(h=>h)?'Tieni tutti':'Ritira';
+  $('trayband').classList.toggle('edit',S.edit);
+  $('editBtn').setAttribute('aria-pressed',S.edit);$('trainBtn').setAttribute('aria-pressed',S.train);$('blindBtn').setAttribute('aria-pressed',!!S.blind);$('blindBtn').textContent=S.blind&&S.prof?'Senza consigli · '+S.prof:'Senza consigli';{const pl=$('profline');pl.hidden=!S.blind;if(S.blind)pl.innerHTML=`Giocatore: <strong></strong> · <button class="lnk" id="profChange">cambia</button>`,pl.querySelector('strong').textContent=S.prof||'nessuno'}
+  [...$('seg').children].forEach(b=>b.classList.toggle('on',+b.dataset.r===S.roll));
+  $('hintline').textContent=S.edit?'Tocca un dado per cambiarne il valore, poi scegli il numero del lancio.':S.roll===0?'Tira per iniziare il turno.':'Tocca un dado per tenerlo (bordo giallo = consiglio). Tocca una casella per segnare.';
+}
+
+function renderAdvice(){
+  if(!ready)return;
+  const a=analysis(), fb=$('fb');
+  if(S.fb&&!(S.blind&&!a.done)){fb.className='fb '+(S.fb.ok||grade(S.fb.l||0)===GR[1]?'ok':'ko');fb.innerHTML=badge(grade(S.fb.l||0))+'<span></span>';fb.lastChild.textContent=S.fb.t}else fb.className='fb hidden';
+  const hide=(S.train&&!a.done&&!a.start)||(S.blind&&!a.done);
+  let K='',H='',E='',AK='',AL='';
+  renderReview(a.done);
+  if(a.done){K='Partita finita';H=`Totale: <b>${total()}</b>`;E=S.moves?`Punti attesi persi per errori: ${fmt2(S.lost)}`:'';}
+  else if(a.start){const v=total()+YZ.ev(a.st.mask,a.st.up,a.st.yf);K='Inizio turno';H='Tira i dadi';E=`Punteggio finale atteso da qui: <strong>${fmt(v)}</strong>`;}
+  else if(hide&&S.blind){K=`Turno ${turnNo()} di 15 · senza consigli`;H=S.roll?'Fai la tua mossa':'Tira i dadi';E='A fine partita vedi gli errori e quanti punti attesi ti sono costati.';}
+  else if(hide){K=`Lancio ${S.roll} · allenamento`;H='Fai la tua mossa';E='Il consiglio compare dopo, con il costo dell\'eventuale errore.';}
+  else if(a.keeps){
+    const b=a.keeps[0];K=`Lancio ${S.roll} di 3`;
+    const all=b.keep.length===5;
+    H=all?`Tieni tutto: <b>${keepStr(b.keep)}</b>`:`Tieni <b>${keepStr(b.keep)}</b>`;
+    if(all){H+=` <span style="font-size:.6em">e segna in ${N[a.cats[0].cat]}</span>`}
+    E=`Punteggio finale atteso: <strong>${fmt(total()+b.val)}</strong>`;
+    AK='Altre scelte (punti attesi persi)';
+    AL=a.keeps.slice(0,P.nAlt).map((k,i)=>`<li><span>${i?'Tieni ':'✓ Tieni '}${keepStr(k.keep)}</span><span>${i?'−'+fmt2(b.val-k.val):'migliore'}</span></li>`).join('');
+  } else {
+    const b=a.cats[0];K='Lancio 3 di 3';H=`Segna in <b>${N[b.cat]}</b>: ${b.pts}`;
+    E=`Punteggio finale atteso: <strong>${fmt(total()+b.val)}</strong>`;AK='Altre caselle (punti attesi persi)';
+    AL=a.cats.slice(0,P.nAlt).map((c,i)=>`<li><span>${i?'':'✓ '}${N[c.cat]} · ${c.pts}</span><span>${i?'−'+fmt2(b.val-c.val):'migliore'}</span></li>`).join('');
+  }
+  $('advK').textContent=K;$('advH').innerHTML=H;$('advE').innerHTML=E;$('altK').textContent=AK;$('alts').innerHTML=AL;
+}
+
+function renderCard(){
+  const st=state(), a=ready&&!S.edit?analysis():null;
+  const bestCat=a&&a.cats&&!S.train&&!S.blind&&S.roll===3?a.cats[0].cat:-1;
+  const row=i=>{
+    const v=S.scores[i], done=v!==null;
+    let pv='';
+    if(!done&&a&&a.cats){const c=a.cats.find(c=>c.cat===i);if(c){if(!S.train&&!S.blind)pv=`${c.pts} pt · −${fmt2(a.best-c.val)}`;else if(P.preview)pv=`${c.pts} pt`;if(S.pend===i)pv=`Tocca di nuovo: ${c.pts} pt`}}
+    if(S.edit){
+      let ctl;
+      if(i<6){const opts=['',...[0,1,2,3,4,5].map(k=>k*(i+1))];ctl=`<select data-e="${i}" aria-label="${N[i]}">${opts.map(o=>`<option value="${o}"${String(v??'')===String(o)?' selected':''}>${o===''?'—':o}</option>`).join('')}</select>`}
+      else if(i===14){ctl=`<select data-e="14" aria-label="Yatzy">${['',0,50].map(o=>`<option value="${o}"${String(v??'')===String(o)?' selected':''}>${o===''?'—':o}</option>`).join('')}</select>`}
+      else ctl=`<input data-e="${i}" inputmode="numeric" aria-label="${N[i]}" value="${v??''}" placeholder="—">`;
+      return `<div class="row"><span class="nm">${N[i]}</span><span class="pv"></span>${ctl}</div>`;
+    }
+    return `<button class="row${done?' done':''}${i===bestCat?' best':''}${S.pend===i&&!done?' pend':''}" data-c="${i}" ${done||S.roll===0||!diceOK()?'disabled':''}><span class="nm">${N[i]}</span><span class="pv">${pv}</span><span class="pt">${done?v:''}</span></button>`;
+  };
+  $('up').innerHTML=[0,1,2,3,4,5].map(row).join('');$('lo').innerHTML=[6,7,8,9,10,11,12,13,14].map(row).join('');
+  const par=[0,1,2,3,4,5].reduce((p,i)=>p+(S.scores[i]!==null?3*(i+1):0),0);
+  const diff=st.upRaw-par;
+  $('upT').textContent=st.upRaw;$('bon').textContent=st.upRaw>=63?35:0;$('tot').textContent=total();
+  $('upNeed').textContent=st.upRaw>=63?'· bonus preso':par?`· ${diff>=0?'+':''}${diff} rispetto a "tre per numero"`:'';
+  $('lost').textContent=S.blind&&st.mask!==32767?'':S.moves?`Mosse valutate: ${S.moves} · punti attesi persi: ${fmt2(S.lost)}`:'';
+}
+const render=anim=>{renderDice(anim);renderAdvice();renderCard();save();if(typeof renderLive==='function'){renderLive();livePush()}};
+const snap=()=>{hist.push(JSON.stringify(S));if(hist.length>60)hist.shift()};
+
+$('dice').addEventListener('click',e=>{const b=e.target.closest('.die');if(!b)return;const i=+b.dataset.i;
+  if(S.edit){snap();S.dice[i]=S.dice[i]%6+1;if(S.roll===0)S.roll=1;S.fb=null;S.pend=null;render();return}
+  if(S.roll===0||S.roll>=3)return;S.held[i]=S.held[i]?0:1;render()});
+$('rollBtn').addEventListener('click',()=>{
+  if(S.roll>=3)return;snap();
+  if(S.roll>0&&ready&&diceOK()){const a=analysis();const kept=S.dice.filter((v,i)=>S.held[i]).sort();
+    const me=a.keeps.find(k=>k.keep.join()===kept.join());const loss=a.best-me.val;S.moves++;S.lost+=loss;S.log.push({t:turnNo(),r:S.roll,d:S.dice.slice().sort().join('-'),k:'keep',h:!S.blind,me:'Tieni '+keepStr(kept),best:a.keeps[0].keep.length===5?`Fermati e segna in ${N[a.cats[0].cat]} (${a.cats[0].pts})`:'Tieni '+keepStr(a.keeps[0].keep),loss});
+    S.fb=loss<0.005?{ok:1,l:0,t:`Lancio ${S.roll}: tenere ${keepStr(kept)} era la scelta migliore.`}:{ok:0,l:loss,t:`Lancio ${S.roll}: tenendo ${keepStr(kept)} hai perso ${fmt2(loss)} punti attesi. Meglio tenere ${keepStr(a.keeps[0].keep)}.`};}
+  else S.fb=null;
+  S.dice=S.dice.map((v,i)=>S.roll>0&&S.held[i]&&v?v:rollDie(i));
+  if(S.roll===0||P.unhold)S.held=[0,0,0,0,0];S.roll++;S.pend=null;if(P.sort)sortDice();render(true)});
+document.querySelector('.card').addEventListener('click',e=>{const b=e.target.closest('button.row');if(!b||b.disabled||!ready)return;
+  if(P.confirm&&S.pend!==+b.dataset.c){S.pend=+b.dataset.c;renderCard();return}S.pend=null;
+  const c=+b.dataset.c, a=analysis(), st=a.st, cv=YZ.catValue(st,c,YZ.rollIdx(S.dice));snap();
+  const loss=a.best-cv.val;S.moves++;S.lost+=loss;
+  const bestShort=a.keeps&&a.keeps[0].keep.length<5?'Tieni '+keepStr(a.keeps[0].keep)+' e ritira':`${N[a.cats[0].cat]} (${a.cats[0].pts})`;
+  const tn=turnNo(), Es=YZ.ev(st.mask,st.up,st.yf);
+  S.log.push({t:tn,k:'score',h:!S.blind,r:S.roll,d:S.dice.slice().sort().join('-'),me:`${N[c]} (${cv.pts})`,best:bestShort,loss});
+  const tl=S.log.filter(e=>e.t===tn).reduce((x,e)=>x+e.loss,0);(S.turns=S.turns||[]).push({t:tn,c,pts:cv.pts,luck:cv.val-Es+tl,loss:tl});
+  const bestTxt=a.keeps&&a.keeps[0].keep.length<5?`era meglio tenere ${keepStr(a.keeps[0].keep)} e ritirare`:`era meglio ${N[a.cats[0].cat]} (${a.cats[0].pts})`;
+  S.fb=loss<0.005?{ok:1,l:0,t:`${N[c]} con ${cv.pts}: mossa ottimale.`}:{ok:0,l:loss,t:`${N[c]} con ${cv.pts}: persi ${fmt2(loss)} punti attesi, ${bestTxt}.`};
+  S.scores[c]=cv.pts;S.roll=0;S.dice=[0,0,0,0,0];S.held=[0,0,0,0,0];render()});
+document.querySelector('.card').addEventListener('change',e=>{const el=e.target.closest('[data-e]');if(!el)return;snap();const i=+el.dataset.e;const v=el.value.trim();S.scores[i]=v===''||isNaN(+v)?null:+v;Tkey='';render()});
+$('editBtn').addEventListener('click',()=>{S.edit=!S.edit;if(!S.edit&&P.sort)sortDice();render()});
+$('trainBtn').addEventListener('click',()=>{S.train=!S.train;if(S.train)S.blind=false;render()});
+const inGame=()=>S.roll>0||S.scores.some(v=>v!==null);
+const newGame=()=>Object.assign(S,{scores:Array(15).fill(null),dice:[0,0,0,0,0],held:[0,0,0,0,0],roll:0,lost:0,moves:0,fb:null,log:[],turns:[],gid:Date.now(),pend:null});
+$('blindBtn').addEventListener('click',()=>{if(S.blind){S.blind=false;S.fb=null;render();return}openProf()});
+$('trayband').addEventListener('click',e=>{if(e.target.closest('#profChange'))openProf()});
+function openProf(){
+  $('pan').innerHTML=`<div class="ph"><h2 id="setT">Chi gioca?</h2><button class="xbtn" id="setX">Chiudi</button></div><p class="note">La modalità senza consigli salva voto, fortuna e storico nel profilo scelto.${inGame()?' Scegliendo un profilo parte una nuova partita.':''}</p><div class="profs">${PROFS.map(pr=>{const h=histG(pr);return `<button data-prof="${pr}"${S.prof===pr?' aria-pressed="true"':''}><b>${pr}</b><span>${h.length?`${h.length} ${h.length===1?'partita':'partite'} · voto medio ${Math.round(h.reduce((a,r)=>a+(r.v2??r.v*10),0)/h.length)} · record ${Math.max(...h.map(r=>r.tot))}`:'Nessuna partita ancora'}</span></button>`}).join('')}</div>`;
+  $('sheet').classList.add('open');$('setX').focus();
+}
+$('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.roll=+b.dataset.r;if(!diceOK())S.dice=S.dice.map(v=>v||1);render()});
+$('undo').addEventListener('click',()=>{if(!hist.length)return;S=Object.assign(JSON.parse(hist.pop()),{edit:S.edit});render()});
+$('newg').addEventListener('click',()=>{snap();newGame();ARM=null;render()});
+
+
+function sortDice(){const z=S.dice.map((v,i)=>[v,S.held[i]]).sort((a,b)=>(a[0]||9)-(b[0]||9));S.dice=z.map(x=>x[0]);S.held=z.map(x=>x[1])}
+function applyLook(){const f=FELT[P.felt]||FELT.bordeaux,r=document.documentElement.style;r.setProperty('--felt',`light-dark(${f[0]},${f[2]})`);r.setProperty('--felt2',`light-dark(${f[1]},${f[3]})`)}
+const OPTS=[
+ ['Gioco'],
+ ['sort','sw','Dadi sempre in ordine','Dopo ogni lancio i dadi si dispongono dal più basso al più alto, insieme al loro stato di "tenuto".'],
+ ['confirm','sw','Conferma prima di segnare','Il primo tocco su una casella la evidenzia, il secondo segna. Evita di segnare per sbaglio.'],
+ ['preview','sw','Punti nelle caselle in allenamento e senza consigli','Mostra solo quanti punti faresti in ogni casella, senza dire quale conviene.'],
+ ['unhold','sw','Sblocca i dadi a ogni lancio','Dopo ogni lancio nessun dado resta tenuto: scegli ogni volta da capo.'],
+ ['nAlt','ch','Alternative mostrate nel consiglio','',[[3,'3'],[5,'5'],[8,'8']]],
+ ['sev','ch','Severità della valutazione','Cambia le soglie di Imprecisione, Errore ed Errore grave. Il voto su 100 non cambia.',[['morbida','Morbida'],['normale','Normale'],['severa','Severa']]],
+ ['Aspetto'],
+ ['dieColor','col','Colore dei dadi','',Object.keys(DCOL)],
+ ['perValue','sw','Un colore per ogni numero','1 rosso, 2 arancio, 3 giallo, 4 verde, 5 blu, 6 viola: riconosci i gruppi a colpo d\'occhio.'],
+ ['pips','ch','Facce','',[['pallini','Pallini'],['numeri','Numeri']]],
+ ['felt','felt','Colore del tavolo','',Object.keys(FELT)],
+ ['big','sw','Dadi grandi','Dadi più grandi sugli schermi larghi.'],
+ ['anim','sw','Animazione del lancio','']];
+function renderSet(){
+  const prev=`<div class="prev">${[1,2,3,4,5,6].map(v=>`<span>${dieSVG(v)}</span>`).join('')}</div>`;
+  $('pan').innerHTML=`<div class="ph"><h2 id="setT">Impostazioni</h2><button class="xbtn" id="setX" aria-label="Chiudi">Chiudi</button></div>`+OPTS.map(o=>{
+    if(o.length===1)return `<h3>${o[0]}</h3>`;
+    const [k,t,l,d,ch]=o;
+    if(t==='sw')return `<div class="opt"><b>${l}</b>${d?`<p>${d}</p>`:''}<button class="sw" data-k="${k}" aria-pressed="${!!P[k]}" aria-label="${l}"></button></div>`;
+    if(t==='ch')return `<div class="opt"><b>${l}</b>${d?`<p>${d}</p>`:''}<div class="ch">${ch.map(([v,lab])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${String(P[k])===String(v)}">${lab}</button>`).join('')}</div></div>`;
+    if(t==='col')return `<div class="opt"><b>${l}</b><div class="ch">${ch.map(v=>`<button class="cs" data-k="${k}" data-v="${v}" aria-pressed="${P[k]===v}" aria-label="${v}" title="${v}"><i style="background:${DCOL[v][0]}"></i></button>`).join('')}</div>${prev}</div>`;
+    if(t==='felt')return `<div class="opt"><b>${l}</b><div class="ch">${ch.map(v=>`<button class="cs" data-k="${k}" data-v="${v}" aria-pressed="${P[k]===v}" aria-label="${v}" title="${v}"><i style="background:${FELT[v][0]}"></i></button>`).join('')}</div></div>`;
+  }).join('')+`<h3>Profili</h3>${PROFS.map(pr=>{const h=histG(pr);return `<div class="opt"><b>${pr}</b><p>${h.length?`${h.length} ${h.length===1?'partita':'partite'} · voto medio ${Math.round(h.reduce((a,r)=>a+(r.v2??r.v*10),0)/h.length)} · record ${Math.max(...h.map(r=>r.tot))}`:'Nessuna partita salvata'}</p><div class="ch">${resetBtn(pr)}</div></div>`}).join('')}<div class="opt"><b>Ripristina</b><p>Torna alle impostazioni iniziali.</p><button class="xbtn" id="setR" style="grid-row:1/3;grid-column:2">Ripristina</button></div>`;
+}
+const openSet=()=>{renderSet();$('sheet').classList.add('open');$('setX').focus()};
+const closeSet=()=>{$('sheet').classList.remove('open');$('setBtn').focus()};
+$('setBtn').addEventListener('click',openSet);
+$('sheet').addEventListener('click',e=>{
+  if(e.target===$('sheet')||e.target.closest('#setX')){closeSet();return}
+  const pb=e.target.closest('[data-prof]');
+  if(pb){const pr=pb.dataset.prof;if(inGame()&&(S.prof!==pr||!S.blind))newGame();S.prof=pr;S.blind=true;S.train=false;S.fb=null;closeSet();render();return}
+  const rb=e.target.closest('[data-reset]');
+  if(rb){const pr=rb.dataset.reset;if(ARM===pr){resetHist(pr);ARM=null}else ARM=pr;const y=$('pan').scrollTop;renderSet();$('pan').scrollTop=y;return}
+  if(e.target.closest('#setR')){P=Object.assign({},PDEF)}
+  else{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;
+    if(b.classList.contains('sw'))P[k]=!P[k];else{const v=b.dataset.v;P[k]=typeof PDEF[k]==='number'?+v:v}
+    if(k==='sort'&&P.sort)sortDice();if(k==='confirm')S.pend=null}
+  saveP();applyLook();const y=$('pan').scrollTop;renderSet();$('pan').scrollTop=y;render()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('sheet').classList.contains('open'))closeSet()});
+$('rev').addEventListener('click',e=>{const rb=e.target.closest('[data-reset]');if(!rb)return;const pr=rb.dataset.reset;if(ARM===pr){resetHist(pr);ARM=null}else ARM=pr;renderAdvice()});
+applyLook();
+
+
+// ---------- Partita live (sincronizzazione tramite ntfy.sh) ----------
+let NTFY='https://ntfy.sh';try{NTFY=localStorage.getItem('yatzy-ntfy')||NTFY}catch(e){}
+const LV={es:null,seen:new Set(),pl:{},res:{},games:{},st:'off',last:0,timer:null,pending:null,maxG:0};
+const mulberry=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+function rollDie(i){if(S.live&&S.live.same&&S.live.seed){const r=mulberry(S.live.seed*1000003+turnNo()*997+(S.roll+1)*101+i*7);r();return 1+Math.floor(r()*6)}return 1+Math.floor(Math.random()*6)}
+const topic=()=>'consigliere-yatzy-'+S.live.code.toLowerCase();
+const okP=p=>PROFS.includes(p);
+const num=(x,d=0)=>Number.isFinite(+x)?+x:d;
+function liveResult(){const tot=total(),lost=S.lost,luck=tot-E0()+lost;return{tot,voto:voto(lost),luck:+luck.toFixed(1),lost:+lost.toFixed(1)}}
+function liveState(){const st=state(),done=st.mask===32767;return{k:'state',p:S.prof,g:S.live.g,sc:S.scores,tot:total(),up:st.upRaw,turn:Math.min(15,turnNo()),roll:S.roll,dice:S.dice,done,res:done?liveResult():null,t:Date.now()}}
+function pub(d){return fetch(NTFY+'/'+topic(),{method:'POST',body:JSON.stringify(d)}).then(r=>{if(!r.ok)throw new Error(r.status);setSt('on')}).catch(()=>setSt('err'))}
+function livePush(now){if(!S.live||!S.live.g||!S.prof)return;const sig=JSON.stringify([S.scores,S.roll,S.dice,S.live.g]);if(sig===LV.sig&&!now)return;LV.sig=sig;LV.pending=true;const wait=now?0:Math.max(0,2500-(Date.now()-LV.last));clearTimeout(LV.timer);LV.timer=setTimeout(()=>{if(!LV.pending)return;LV.pending=false;LV.last=Date.now();pub(liveState())},wait)}
+function setSt(x){LV.st=x;const pl=$('livePill');if(!pl)return;pl.className='pill'+(x==='on'?' on':x==='err'?' err':'');pl.lastChild.textContent=x==='on'?'Connesso':x==='err'?'Connessione assente: la partita continua, si risincronizza da sola':'Connessione…'}
+function onMsg(m){
+  if(!m||m.event!=='message'||LV.seen.has(m.id))return;LV.seen.add(m.id);
+  let d;try{d=JSON.parse(m.message)}catch(e){return}
+  if(!d||typeof d!=='object')return;
+  if(d.k==='game'){const g=num(d.g);if(g<1)return;LV.games[g]={same:!!d.same,seed:num(d.seed),by:okP(d.by)?d.by:''};
+    if(g>LV.maxG)LV.maxG=g;
+    if(S.live&&(!S.live.g||g>S.live.g)){const st=state();const mine=st.mask===32767||!inGame();
+      if(!S.live.g||mine){startLiveGame(g)}else S.live.offer=g}
+  } else if(d.k==='state'&&okP(d.p)){const g=num(d.g);
+    const sc=Array.isArray(d.sc)&&d.sc.length===15?d.sc.map(x=>x===null?null:num(x)):Array(15).fill(null);
+    const o={p:d.p,g,sc,tot:num(d.tot),up:num(d.up),turn:num(d.turn,1),roll:num(d.roll),dice:Array.isArray(d.dice)?d.dice.slice(0,5).map(x=>Math.min(6,Math.max(0,num(x)))):[0,0,0,0,0],done:!!d.done,t:num(d.t)};
+    const k=d.p+'|'+g;if(!LV.pl[k]||LV.pl[k].t<=o.t)LV.pl[k]=o;
+    if(o.done&&d.res){(LV.res[g]=LV.res[g]||{})[d.p]={tot:num(d.res.tot),voto:num(d.res.voto),luck:num(d.res.luck),lost:num(d.res.lost)}}
+  }
+  renderLive();
+}
+function startLiveGame(g){const G=LV.games[g]||{};S.live.g=g;S.live.same=!!G.same;S.live.seed=G.seed||0;S.live.offer=null;newGame();S.blind=true;S.train=false;render();livePush(true)}
+function connect(){
+  if(LV.es){LV.es.close();LV.es=null}LV.seen=new Set();LV.pl={};LV.res={};LV.games={};LV.maxG=0;setSt('conn');
+  try{const es=new EventSource(NTFY+'/'+topic()+'/sse?since=all');LV.es=es;
+    es.onopen=()=>setSt('on');es.onerror=()=>setSt('err');
+    es.onmessage=e=>{try{onMsg(JSON.parse(e.data))}catch(x){}};
+  }catch(e){setSt('err')}
+  // se dopo 6 s nessuna partita è annunciata, chi ha creato la stanza la riannuncia
+  setTimeout(()=>{if(S.live&&S.live.host&&!LV.maxG)pub({k:'game',g:S.live.g||1,same:!!S.live.same,seed:S.live.seed||0,by:S.prof})},6000);
+}
+const CODEA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const newCode=()=>Array.from({length:5},()=>CODEA[Math.floor(Math.random()*CODEA.length)]).join('');
+function createRoom(same){const code=newCode(),seed=Math.floor(Math.random()*1e9);S.live={code,g:0,same,seed,host:true};connect();
+  pub({k:'game',g:1,same,seed,by:S.prof}).then(()=>{});S.live.g=1;LV.games[1]={same,seed};LV.maxG=1;newGame();S.blind=true;S.train=false;try{history.replaceState(null,'','#stanza-'+code)}catch(e){location.hash='stanza-'+code}render();livePush(true)}
+function joinRoom(code){S.live={code:code.toUpperCase(),g:0};connect();try{history.replaceState(null,'','#stanza-'+S.live.code)}catch(e){}render()}
+function leaveRoom(){if(LV.es)LV.es.close();LV.es=null;S.live=null;setSt('off');try{history.replaceState(null,'',location.pathname)}catch(e){location.hash=''}render()}
+function openLive(code){
+  const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  $('pan').innerHTML=`<div class="ph"><h2 id="setT">Partita live</h2><button class="xbtn" id="setX">Chiudi</button></div>
+  <p class="note">Ognuno gioca dal suo telefono, nello stesso momento, senza consigli. Vedete in diretta i blocchetti degli altri; a fine partita classifica con voto e fortuna, poi si passa alla prossima della serie.</p>
+  ${window.top!==window.self?'<p class="ban">Qui dentro Claude la partita live non può collegarsi: aprila dal sito su GitHub Pages.</p>':''}
+  <h3>1. Chi sei?</h3><div class="profs">${PROFS.map(pr=>`<button data-lprof="${pr}" aria-pressed="${S.prof===pr}"><b>${pr}</b></button>`).join('')}</div>
+  <h3>2. Crea una stanza…</h3><div class="opt"><b>Stessi dadi per tutti</b><p>Ognuno riceve la stessa sequenza di lanci: vince chi gioca meglio, non chi è più fortunato.</p><button class="sw" id="lSame" aria-pressed="${!!LV.same}" aria-label="Stessi dadi per tutti"></button></div>
+  <div class="ltools"><button class="tbtn" id="lCreate"${S.prof?'':' disabled'}>Crea stanza</button></div>
+  <h3>…oppure entra con il codice</h3><div class="ltools"><input class="inp" id="lCode" maxlength="8" autocomplete="off" value="${esc(code||'')}" placeholder="CODICE" aria-label="Codice stanza"><button class="tbtn" id="lJoin"${S.prof?'':' disabled'}>Entra</button></div>
+  ${S.prof?'':'<p class="note">Scegli prima chi sei.</p>'}`;
+  $('sheet').classList.add('open');
+}
+function standings(){
+  const rows={};Object.keys(LV.res).forEach(g=>{const R=LV.res[g],ps=Object.keys(R);if(ps.length<2)return;
+    const ord=ps.slice().sort((a,b)=>R[b].tot-R[a].tot);ord.forEach(p=>{const i=ps.filter(q=>R[q].tot>R[p].tot).length;const r=rows[p]=rows[p]||{p,g:0,w:0,pts:0,tot:0,v:0,l:0};r.g++;r.tot+=R[p].tot;r.v+=R[p].voto;r.l+=R[p].luck;
+      const pts=ps.length===2?[2,0]:[3,1,0];r.pts+=pts[i]||0;if(R[p].tot===R[ord[0]].tot)r.w++})});
+  return Object.values(rows).sort((a,b)=>b.pts-a.pts||b.tot-a.tot);
+}
+function renderLive(){
+  const sec=$('liveSec');$('liveBtn').setAttribute('aria-pressed',!!S.live);
+  if(!S.live){sec.hidden=true;return}sec.hidden=false;
+  const g=S.live.g||0;$('liveT').innerHTML=`Stanza <span class="code"></span>${g?` · partita ${g}`:''}${S.live.same?' · stessi dadi':''}`;$('liveT').querySelector('.code').textContent=S.live.code;
+  const ps=PROFS.map(p=>LV.pl[p+'|'+g]).filter(Boolean);
+  if(S.prof&&g&&!ps.some(o=>o.p===S.prof))ps.push({p:S.prof,g,sc:S.scores,tot:total(),up:state().upRaw,turn:turnNo(),roll:S.roll,dice:S.dice,done:state().mask===32767});
+  const me=ps.find(o=>o.p===S.prof);if(me){me.sc=S.scores;me.tot=total();me.up=state().upRaw;me.turn=Math.min(15,turnNo());me.roll=S.roll;me.dice=S.dice;me.done=state().mask===32767}
+  if(me&&me.done)(LV.res[g]=LV.res[g]||{})[S.prof]=liveResult();
+  ps.sort((a,b)=>b.tot-a.tot);
+  const allDone=ps.length>1&&ps.every(o=>o.done), R=LV.res[g]||{};
+  $('livePl').innerHTML=ps.map((o,i)=>{const last=o.sc.map((x,j)=>[x,j]).filter(x=>x[0]!==null);
+    const res=allDone&&R[o.p]?`<p>Voto ${R[o.p].voto}/100 · fortuna ${sg(R[o.p].luck)} · persi ${fmt(R[o.p].lost)}</p>`:'';
+    const rk=ps.filter(q=>q.tot>o.tot).length;return `<div class="pc${o.p===S.prof?' me':''}"><h4>${allDone?['1°','2°','3°'][rk]+' ':''}${o.p}<small>${o.done?'finito':`turno ${o.turn}/15${o.roll?' · lancio '+o.roll:''}`}</small></h4>
+     <div class="tt2">${o.tot}</div><p>Sopra ${o.up}/63${o.up>=63?' · bonus preso':''} · caselle ${last.length}/15</p>
+     <div class="upb"><i style="width:${Math.min(100,o.up/63*100)}%"></i></div>
+     ${!o.done&&o.roll?`<div class="md">${o.dice.map(v=>`<span>${dieSVG(v)}</span>`).join('')}</div>`:''}${res}</div>`}).join('')||'<p class="note">In attesa degli altri giocatori…</p>';
+  const ban=[];
+  if(!g)ban.push('In attesa che la stanza annunci la partita…');
+  if(S.live.offer)ban.push(`È partita la partita ${S.live.offer} della serie. <button class="lnk" id="lGo">Unisciti ora</button> (la tua partita in corso viene chiusa)`);
+  if(allDone)ban.push(`Partita finita: ${ps.filter(q=>q.tot===ps[0].tot).length>1?'pareggio in testa a':'vince'} <strong>${ps.filter(q=>q.tot===ps[0].tot).map(q=>q.p).join(' e ')}</strong> con ${ps[0].tot}. Premi "Prossima partita della serie" per continuare.`);
+  $('liveBan').innerHTML=ban.map(b=>`<div class="ban">${b}</div>`).join('');
+  const st=standings();
+  $('liveSerie').innerHTML=st.length?`<h3 style="font-size:22px;margin:18px 0 6px">Classifica della serie</h3><div class="scroll"><table><thead><tr><th>Giocatore</th><th>Punti serie</th><th>Vittorie</th><th>Media punti</th><th>Voto medio</th><th>Fortuna media</th></tr></thead><tbody>${st.map(r=>`<tr><td>${r.p}</td><td>${r.pts}</td><td>${r.w}</td><td>${fmt(r.tot/r.g)}</td><td>${Math.round(r.v/r.g)}</td><td>${sg(r.l/r.g)}</td></tr>`).join('')}</tbody></table></div><p class="note">Punti serie: con tre giocatori 3 al primo, 1 al secondo, 0 al terzo; in due 2 al vincitore.</p>`:'';
+  $('liveNext').disabled=!g;
+}
+$('liveBtn').addEventListener('click',()=>{if(S.live){renderLive();$('liveSec').scrollIntoView({behavior:'smooth'});return}openLive()});
+$('liveExit').addEventListener('click',leaveRoom);
+$('liveShare').addEventListener('click',async()=>{const url=location.origin+location.pathname+'#stanza-'+S.live.code;try{await navigator.clipboard.writeText(url);$('liveShare').textContent='Link copiato'}catch(e){$('liveShare').textContent=url}setTimeout(()=>$('liveShare').textContent='Copia link della stanza',4000)});
+$('liveNext').addEventListener('click',()=>{const g=Math.max(LV.maxG,S.live.g||0)+1,seed=Math.floor(Math.random()*1e9);LV.games[g]={same:!!S.live.same,seed};LV.maxG=g;pub({k:'game',g,same:!!S.live.same,seed,by:S.prof});startLiveGame(g)});
+$('liveBan').addEventListener('click',e=>{if(e.target.closest('#lGo')&&S.live.offer)startLiveGame(S.live.offer)});
+$('sheet').addEventListener('click',e=>{
+  const lp=e.target.closest('[data-lprof]');if(lp){S.prof=lp.dataset.lprof;openLive($('lCode')?$('lCode').value:'');return}
+  if(e.target.closest('#lSame')){LV.same=!LV.same;e.target.closest('#lSame').setAttribute('aria-pressed',LV.same);return}
+  if(e.target.closest('#lCreate')&&S.prof){closeSet();createRoom(!!LV.same);return}
+  if(e.target.closest('#lJoin')&&S.prof){const c=($('lCode').value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length<4){$('lCode').focus();return}closeSet();joinRoom(c)}
+});
+{const m=location.hash.match(/^#stanza-([A-Z0-9]{4,8})$/i);if(m){if(S.live&&S.live.code===m[1].toUpperCase()){connect()}else setTimeout(()=>openLive(m[1].toUpperCase()),300)}else if(S.live){connect()}}
+
+// statistiche simulate
+const K=[['295,8','punteggio medio'],['294','punteggio mediano'],['238 – 352','80% delle partite'],['80,5%','bonus preso'],['38,3%','Yatzy da 50 segnata'],['8,3%','Yatzy da 100 in Chance'],['457','partita migliore'],['123','partita peggiore']];
+$('kpi').innerHTML=K.map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('');
+const TB=[["Uno",2.04,8.8,8.2],["Due",5.51,1.1,7.6],["Tre",9.02,0.5,7.3],["Quattro",12.56,0.3,7.0],["Cinque",16.07,0.3,6.8],["Sei",19.65,0.3,6.6],["Coppia",10.8,0.1,7.4],["Doppia coppia",18.47,1.9,7.2],["Tris",22.95,2.0,8.3],["Poker",15.04,30.9,10.6],["Scala piccola",29.65,1.2,6.7],["Scala grande",34.02,14.9,8.4],["Full",23.6,5.6,6.5],["Chance",29.09,0.0,11.1],["Yatzy",19.13,61.7,10.3]];
+$('tb').innerHTML=TB.map(r=>`<tr><td>${r[0]}</td><td>${fmt(r[1])}</td><td>${fmt(r[2])}%<span class="bar" style="width:${r[2]*0.9}px"></span></td><td>${fmt(r[3])}</td></tr>`).join('');
+
+render();
+(async()=>{
+  try{
+    const res=await fetch('E.b64.txt');if(!res.ok)throw new Error(res.status);
+    const len=+res.headers.get('Content-Length')||0, rd=res.body.getReader(), parts=[];let got=0;
+    for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('advE').textContent=`Ricevuti ${(got/1048576).toFixed(1)} MB${len?' di '+(len/1048576).toFixed(1):''}`}
+    let raw=new Uint8Array(got),o=0;for(const p of parts){raw.set(p,o);o+=p.length}
+    const bin=atob(new TextDecoder().decode(raw).trim());let buf=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);
+    if(buf[0]===0x1f&&buf[1]===0x8b){const ds=new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));buf=new Uint8Array(await new Response(ds).arrayBuffer())}
+    YZ.setTable(new Uint16Array(buf.buffer,buf.byteOffset,buf.byteLength>>1));ready=true;render();
+  }catch(err){$('advK').textContent='Errore';$('advH').textContent='Non riesco a caricare la tabella della strategia.';$('advE').textContent=String(err)}
+})();
+}
+</script>
+</body>
+</html>
