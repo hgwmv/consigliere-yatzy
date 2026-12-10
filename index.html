@@ -52,6 +52,31 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .seg{display:none;gap:6px}.edit .seg{display:flex}
 .seg button{min-width:44px;min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff}
 .seg button.on{background:#fff;color:var(--felt);font-weight:700}
+.modes{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;width:100%}
+.modes button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff;font:inherit}
+.modes button.on{background:#fff;color:var(--felt);font-weight:700}
+#roomSec{padding:12px 0 0}
+#roomSec h2{margin:0 0 4px;font-size:1.3em}
+.rmc{font-family:monospace;letter-spacing:.12em;background:var(--paper);padding:2px 8px;border-radius:8px}
+.rmi{margin:4px 0;opacity:.85;font-size:.95em}
+.rml{list-style:none;margin:8px 0;padding:0;display:grid;gap:4px}
+.rml li{padding:6px 10px;border-radius:8px;background:var(--paper)}
+.rml li.act{outline:2px solid var(--felt)}
+.rmp{font-size:.9em;opacity:.8}
+.rmb{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.rmb button{min-height:40px;padding:0 12px}
+.rmf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.rmf button{min-height:40px;padding:0 10px}
+.rmf button.on{background:var(--felt);color:#fff}
+body.inroom #undo,body.inroom #newg,body.inroom #editBtn,body.inroom #modes,body.inroom #advBtn,body.inroom #seg,body.inroom #varBtn,body.inroom [data-act=new],body.inroom [data-act=undo]{display:none!important}
+.home{padding:28px 0}
+.home .wrap{max-width:960px;margin:0 auto;padding:0 16px}
+.home h2{margin:4px 0 6px;font-size:1.6em}
+.home .hst{margin:0 0 16px;opacity:.85}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}
+.hcard{min-height:44px;text-align:left;padding:14px;border-radius:12px;border:1px solid var(--line);background:var(--paper);font:inherit;color:inherit}
+.hcard b{display:block;font-size:1.05em;margin-bottom:4px}
+.hcard span{font-size:.9em;opacity:.8}
 .hintline{text-align:center;font-size:14px;opacity:.85;margin:12px 0 0;min-height:21px}
 </style>
 <style>
@@ -121,18 +146,20 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
  .ctrl .btn.main{min-height:38px;min-width:84px;font-size:16px}
 }
 </style>
+<section class="home band" id="home" hidden></section>
+<section class="band" id="roomSec" hidden></section>
 <main class="game" id="play">
 <div class="gl">
 <header class="tray band" id="trayband">
  <div class="wrap">
-  <div class="top"><h1>Consigliere Yatzy</h1><p id="varLine">Strategia ottimale · regole di casa</p><div class="tbtns"><button class="btn" id="varBtn" aria-haspopup="dialog">Variante</button><button class="btn" id="statBtn" aria-haspopup="dialog">Statistiche</button><button class="btn" id="rulesBtn" aria-haspopup="dialog">Regole</button><button class="btn" id="setBtn" aria-haspopup="dialog">Impostazioni</button></div></div>
+  <div class="top"><h1>Consigliere Yatzy</h1><p id="varLine">Strategia ottimale · regole di casa</p><div class="tbtns"><button class="btn" id="homeBtn">Home</button><button class="btn" id="varBtn" aria-haspopup="dialog">Variante</button><button class="btn" id="statBtn" aria-haspopup="dialog">Statistiche</button><button class="btn" id="rulesBtn" aria-haspopup="dialog">Regole</button><button class="btn" id="setBtn" aria-haspopup="dialog">Impostazioni</button></div></div>
   <div class="status" id="status" aria-live="polite"></div>
   <div class="dice" id="dice"></div>
   <div class="ctrl">
    <button class="btn main" id="rollBtn">Tira</button>
    <button class="btn" id="editBtn" aria-pressed="false">Inserisci dadi</button>
-   <button class="btn" id="trainBtn" aria-pressed="false">Allenamento</button>
-   <button class="btn" id="blindBtn" aria-pressed="false">Senza consigli</button>
+   <div class="modes" id="modes" role="group" aria-label="Modalità di gioco"><button data-m="free" aria-pressed="false">Partita libera</button><button data-m="guided" aria-pressed="false">Allenamento guidato</button><button data-m="exam" aria-pressed="false">Esame</button></div>
+   <button class="btn" id="advBtn" aria-pressed="false" hidden>Consiglio: spento</button>
    <button class="btn" id="liveBtn" aria-pressed="false">Partita live</button>
    <div class="seg" id="seg"><button data-r="1">1°</button><button data-r="2">2°</button><button data-r="3">3°</button></div>
   </div>
@@ -296,7 +323,7 @@ th{font-size:14px;color:var(--mute);font-weight:500}
 {
 let V=YZ.use('casa'), N=V.names; const $=id=>document.getElementById(id);
 const PIPS={1:[[50,50]],2:[[28,28],[72,72]],3:[[28,28],[50,50],[72,72]],4:[[28,28],[72,28],[28,72],[72,72]],5:[[28,28],[72,28],[50,50],[28,72],[72,72]],6:[[28,26],[72,26],[28,50],[72,50],[28,74],[72,74]]};
-const PDEF={sort:false,confirm:false,preview:true,unhold:false,nAlt:5,sev:'normale',anim:true,dieColor:'avorio',perValue:false,pips:'pallini',felt:'bordeaux',big:false};
+const PDEF={advice:false,sort:false,confirm:false,preview:true,unhold:false,nAlt:5,sev:'normale',anim:true,dieColor:'avorio',perValue:false,pips:'pallini',felt:'bordeaux',big:false};
 let P=Object.assign({},PDEF);try{Object.assign(P,JSON.parse(localStorage.getItem('yatzy-impostazioni')||'{}'))}catch(e){}
 const saveP=()=>{try{localStorage.setItem('yatzy-impostazioni',JSON.stringify(P))}catch(e){}};
 const DCOL={avorio:['#fbfaf7','#151213'],rosso:['#c8102e','#fff'],nero:['#1d1b1c','#fff'],blu:['#1f4fa3','#fff'],verde:['#1f7a4a','#fff'],oro:['#e8b20e','#1a1200'],viola:['#6b3fa0','#fff']};
@@ -322,6 +349,23 @@ const total=()=>{const st=state();return S.scores.reduce((a,v,i)=>a+(hid(i)?0:(v
 const turnT=st=>{const k=V.id+'|'+st.mask+'|'+st.up+'|'+st.yf;if(k!==Tkey){T=YZ.turn(st);Tkey=k}return T};
 const diceOK=()=>S.dice.every(v=>v>0);
 const keepStr=k=>k.length?k.join(' '):'niente';
+// Descrive la combinazione di un gruppo di dadi, per le spiegazioni.
+const pat=d=>{const c={};d.forEach(v=>c[v]=(c[v]||0)+1);const n=Object.values(c).sort((a,b)=>b-a),u=Object.keys(c).map(Number);
+  if(n[0]>=5)return 'Yatzy';if(n[0]===4)return 'poker';if(n[0]===3&&n[1]===2)return 'full';if(n[0]===3)return 'tris';
+  if(n[0]===2&&n[1]===2)return 'doppia coppia';if(n[0]===2)return 'coppia';
+  if([1,2].some(s=>[0,1,2,3,4].every(k=>u.includes(s+k))))return 'scala';return 'nessuna combinazione'};
+const whyKeep=(kept,best,mev,bev,stop)=>{
+  const s=stop?`Il consiglio era fermarsi e segnare subito (valore atteso ${fmt2(bev)}).`:`Il consiglio tiene ${keepStr(best)} (${pat(best)}, valore atteso ${fmt2(bev)}).`;
+  const r=stop?'Con questi dadi la casella migliore vale più di quanto possa rendere rilanciare.'
+    :best.length>kept.length?'Rilanciare più dadi dà più possibilità di costruire la combinazione che ti manca.'
+    :best.length<kept.length?'Conviene tenere meno dadi e rilanciare il resto: hai più margine per cercare combinazioni migliori.'
+    :'Stesso numero di dadi, ma quelli consigliati puntano meglio alle caselle ancora libere.';
+  return `Hai tenuto ${keepStr(kept)} (${pat(kept)}, valore atteso ${fmt2(mev)}). ${s} ${r}`;};
+const whyScore=(c,cv,a)=>{
+  const head=`Hai segnato ${N[c]} per ${cv.pts} (valore atteso ${fmt2(cv.val)}).`;
+  if(a.keeps&&a.keeps[0].keep.length<V.nd)return `${head} Conveniva ancora tirare: tenere ${keepStr(a.keeps[0].keep)} e rilanciare vale ${fmt2(a.best)} punti attesi, più di segnare adesso. Rilanciare dà ancora possibilità di migliorare la combinazione prima di chiudere la casella.`;
+  const bc=a.cats[0];
+  return `${head} Il consiglio era segnare ${N[bc.cat]} per ${bc.pts} (valore atteso ${fmt2(bc.val)}). ${cv.pts>bc.pts?'Hai preso più punti adesso, ma la casella consigliata rende di più sull\'arco della partita.':'Hai preso meno punti adesso e usato una casella che rende meno in media.'}`;};
 const turnNo=()=>S.scores.filter((v,i)=>v!==null&&!hid(i)).length+1;
 const lowerIdx=()=>Array.from({length:V.nc-6},(_,k)=>k+6).filter(i=>!hid(i));
 
@@ -442,6 +486,7 @@ function renderStatus(){
   const done=state().mask===V.full;
   $('status').innerHTML=done?`<span>Partita finita</span><span>Punti <b>${total()}</b></span>`
     :`<span>Turno <b>${Math.min(V.turns,turnNo())}/${V.turns}</b></span><span>Lanci rimasti <b>${3-S.roll}</b></span><span>Punti <b>${total()}</b></span>`;
+  if(S.guided&&!S.live){const g=S.gs||{n:0,ok:0};$('status').insertAdjacentHTML('beforeend',`<span>Ottime <b>${g.ok}/${g.n}</b></span>`)}
 }
 function renderEnd(){
   const sec=$('endS'), done=ready&&state().mask===V.full;
@@ -450,9 +495,9 @@ function renderEnd(){
   if(!done){sec.innerHTML='';return}
   const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const L=S.log, tot=total(), lost=S.lost, e0=E0(), luck=tot-e0+lost, v=voto(lost);
-  const lp=pctBelow(e0+luck);
+  const lp=pctBelow(e0+luck), exam=S.blind&&!S.live, vx=100*Math.exp(-lost/40);
   const cnt=GR.map(gr=>L.filter(e=>grade(e.loss)===gr).length), good=cnt[0]+cnt[1];
-  const item=e=>`<li><span>${badge(grade(e.loss))} Turno ${e.t}, lancio ${e.r} · dadi <span style="white-space:nowrap">${esc(e.d)}</span><br>Hai scelto: ${esc(e.me)}${e.loss>=0.05?` · meglio: <strong>${esc(e.best)}</strong>`:''}</span><b>${e.loss>=0.005?'−'+fmt2(e.loss):''}</b></li>`;
+  const item=e=>`<li><span>${badge(grade(e.loss))} Turno ${e.t}, lancio ${e.r} · dadi <span style="white-space:nowrap">${esc(e.d)}</span><br>Hai scelto: ${esc(e.me)}${e.loss>=0.05?` · meglio: <strong>${esc(e.best)}</strong>`:''}${e.why?`<br><small class="why">${esc(e.why)}</small>`:''}</span><b>${e.loss>=0.005?'−'+fmt2(e.loss):''}</b></li>`;
   const errs=L.filter(e=>e.loss>=0.05).sort((x,y)=>y.loss-x.loss).slice(0,5);
   const occ=L.filter(e=>e.loss<0.05&&e.sp>=1).sort((x,y)=>y.sp-x.sp).slice(0,3);
   const lg=S.live&&S.live.g, RS=lg?Object.assign({},LV.res[lg]||{},{[S.prof]:liveResult()}):null;
@@ -460,9 +505,9 @@ function renderEnd(){
   if(RS&&Object.keys(RS).length>1){const ps=Object.keys(RS).sort((a,b)=>RS[b].tot-RS[a].tot);
     cmp=`<h3>Confronto nella stanza</h3><div class="scroll"><table><thead><tr><th>Giocatore</th><th>Punti</th><th>Voto</th><th>Fortuna</th><th>Persi</th></tr></thead><tbody>${ps.map(p=>`<tr class="${p===S.prof?'me':''}"><td>${esc(p)}</td><td>${RS[p].tot}</td><td>${RS[p].voto}</td><td>${sg(RS[p].luck)}</td><td>${fmt(RS[p].lost)}</td></tr>`).join('')}</tbody></table></div>`}
   else if(!S.live)cmp='<p class="note">Vuoi confrontarti con gli altri? Gioca una partita live: ognuno dal suo telefono, con gli stessi lanci.</p>';
-  const hero=`<div class="endH"><div><p class="kicker">Partita finita${S.prof?' · '+esc(S.prof):''} · ${esc(V.name)}</p><div class="score">${tot}</div><p>${votoLbl(v)} · ${lucLbl(lp)}${ST?` · la strategia ottimale fa in media ${fmt(ST.mean)} punti`:''}</p>
+  const hero=`<div class="endH"><div><p class="kicker">${exam?'Esame':'Partita finita'}${S.prof?' · '+esc(S.prof):''} · ${esc(V.name)}</p><div class="score">${exam?fmt2(vx/10):tot}</div><p>${exam?`Voto sulle decisioni, non sul punteggio (${tot} punti) · `:''}${votoLbl(v)} · ${lucLbl(lp)}${ST?` · la strategia ottimale fa in media ${fmt(ST.mean)} punti`:''}</p>
    <div class="endA"><button class="tbtn" data-act="new">Nuova partita</button><button class="tbtn" data-act="undo">Annulla ultima mossa</button><button class="tbtn" data-act="lb">Classifiche e trofei</button></div></div>
-   <div class="hs"><div><b>${v}<small>/100</small></b><span>voto della partita</span></div><div><b>${sg(luck)}</b><span>fortuna, in punti attesi</span></div><div><b>${fmt(lost)}</b><span>punti persi per errori</span></div></div></div>`;
+   <div class="hs"><div><b>${exam?fmt2(vx/10)+'<small>/10</small>':v+'<small>/100</small>'}</b><span>${exam?'voto dell\'esame':'voto della partita'}</span></div><div><b>${sg(luck)}</b><span>fortuna, in punti attesi</span></div><div><b>${fmt(lost)}</b><span>punti persi per errori</span></div></div></div>`;
   const grades=`<h3>Valutazione delle decisioni</h3><p class="note">Precisione: <strong>${L.length?Math.round(100*good/L.length):100}%</strong> delle mosse migliori o eccellenti · ${L.length} mosse in tutto</p><div class="grs">${GR.map((gr,k)=>`<div>${badge(gr)}<b>${cnt[k]}</b></div>`).join('')}</div>`;
   const errH=`<div class="rev"><h3>Errori più costosi</h3>${errs.length?`<ol>${errs.map(item).join('')}</ol>`:'<p>Nessun errore: ogni mossa è stata la migliore.</p>'}</div>`;
   const occH=occ.length?`<div class="rev"><h3>Occasioni sfruttate</h3><p class="note">Mosse ottimali in cui la scelta giusta valeva molto più della peggiore alternativa: punti attesi guadagnati.</p><ol>${occ.map(e=>`<li><span>${badge(GR[0])} Turno ${e.t}, lancio ${e.r} · dadi <span style="white-space:nowrap">${esc(e.d)}</span><br>Hai scelto: ${esc(e.me)}</span><b class="pos">+${fmt(e.sp)}</b></li>`).join('')}</ol></div>`:'';
@@ -485,29 +530,60 @@ function analysis(){
   return {st,cats,keeps,best:keeps[0].val};
 }
 
+// Allenamento guidato: una partita simulata con la strategia ottimale fino a un turno casuale, poi dadi nuovi. Non tocca il punteggio salvato.
+function randomSituation(){
+  const rnd=()=>Array.from({length:V.nd},()=>1+Math.floor(Math.random()*6));
+  const base=Object.assign({},S,{scores:Array(V.nc).fill(null),extra:0,dice:Array(V.nd).fill(0),held:Array(V.nd).fill(0),roll:0});
+  const real=S;S=base;
+  try{
+    const n=Math.floor(Math.random()*V.turns);
+    for(let t=0;t<n;t++){
+      S.dice=rnd();S.roll=1;S.held=Array(V.nd).fill(0);
+      while(S.roll<3){
+        const keep=analysis().keeps[0].keep.slice();
+        S.held=S.dice.map(v=>{const i=keep.indexOf(v);if(i<0)return 0;keep.splice(i,1);return 1});
+        S.dice=S.dice.map((v,i)=>S.held[i]?v:1+Math.floor(Math.random()*6));
+        S.roll++;
+      }
+      const c=analysis().cats[0];S.scores[c.cat]=c.pts;S.extra+=c.extra||0;
+    }
+  }finally{S=real}
+  Object.assign(S,{scores:base.scores,extra:base.extra,dice:rnd(),held:Array(V.nd).fill(0),roll:1+Math.floor(Math.random()*2),pend:null,edit:false});
+}
+function setMode(m){
+  if(m==='exam'){openProf();return}
+  snap();S.blind=false;S.fb=null;S.edit=false;
+  S.guided=m==='guided';S.train=S.guided;
+  if(S.guided){S.gs={n:0,ok:0};randomSituation()}
+  render();
+}
+
 function renderDice(anim){
-  const a=ready&&!S.edit&&!S.train&&!S.blind?analysis():null;
+  const a=ready&&!S.edit&&!S.train&&!S.blind&&!S.rm?analysis():null;
   let tipVals=null;
   if(a&&a.keeps){tipVals=a.keeps[0].keep.slice()}
   const tip=S.dice.map(v=>{if(!tipVals)return false;const i=tipVals.indexOf(v);if(i>=0){tipVals.splice(i,1);return true}return false});
   $('dice').classList.toggle('big',!!P.big);$('dice').style.setProperty('--nd',V.nd);$('dice').innerHTML=S.dice.map((v,i)=>`<button class="die${S.held[i]?' held':''}${tip[i]?' tip':''}${anim&&P.anim&&!S.held[i]?' roll':''}" data-i="${i}" aria-label="dado ${i+1}: ${v||'non tirato'}${S.held[i]?', tenuto':''}">${dieSVG(v)}</button>`).join('');
-  $('rollBtn').disabled=S.roll>=3||state().mask===V.full;
+  $('rollBtn').disabled=S.roll>=3||state().mask===V.full||rmWait();
   $('rollBtn').textContent=S.roll===0?'Tira':S.held.every(h=>h)?'Tieni tutti':'Ritira';
   $('trayband').classList.toggle('edit',S.edit);
-  $('editBtn').setAttribute('aria-pressed',S.edit);$('trainBtn').setAttribute('aria-pressed',S.train);$('blindBtn').setAttribute('aria-pressed',!!S.blind);$('blindBtn').textContent=S.blind&&S.prof?'Senza consigli · '+S.prof:'Senza consigli';{const pl=$('profline');pl.hidden=!S.blind;if(S.blind)pl.innerHTML=`Giocatore: <strong></strong> · <button class="lnk" id="profChange">cambia</button>`,pl.querySelector('strong').textContent=S.prof||'nessuno'}
+  $('editBtn').setAttribute('aria-pressed',S.edit);const md=S.live?'':S.blind?'exam':S.train?'guided':'free';[...$('modes').children].forEach(b=>{const on=b.dataset.m===md;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});{const pl=$('profline');pl.hidden=!S.blind;if(S.blind)pl.innerHTML=`Giocatore: <strong></strong> · <button class="lnk" id="profChange">cambia</button>`,pl.querySelector('strong').textContent=S.prof||'nessuno'}
   [...$('seg').children].forEach(b=>b.classList.toggle('on',+b.dataset.r===S.roll));
 }
 
 function renderAdvice(){
   if(!ready)return;
-  const a=analysis(), fb=$('fb');
-  if(S.fb&&!(S.blind&&!a.done)){fb.className='fb '+(S.fb.ok||grade(S.fb.l||0)===GR[1]?'ok':'ko');fb.innerHTML=badge(grade(S.fb.l||0))+'<span></span>';fb.lastChild.textContent=S.fb.t}else fb.className='fb hidden';
-  const hide=(S.train&&!a.done&&!a.start)||(S.blind&&!a.done);
+  const a=analysis(), fb=$('fb'), free=!S.train&&!S.blind;
+  const advOn=free&&P.advice&&!S.rm;
+  $('advBtn').hidden=!free||!!S.live||!!S.rm;$('advBtn').setAttribute('aria-pressed',advOn);$('advBtn').textContent='Consiglio: '+(advOn?'acceso':'spento');
+  if(S.fb&&!(S.blind&&!a.done)&&(!free||advOn)){fb.className='fb '+(S.fb.ok||grade(S.fb.l||0)===GR[1]?'ok':'ko');fb.innerHTML=badge(grade(S.fb.l||0))+'<span></span>';fb.lastChild.textContent=S.fb.t}else fb.className='fb hidden';
+  const hide=(S.train&&!a.done&&!a.start)||(S.blind&&!a.done)||(free&&!advOn&&!a.done&&!a.start);
   let K='',H='',E='',AK='',AL='';
   if(a.done){K='Partita finita';H=`Totale: <b>${total()}</b>`;E=S.moves?`Punti attesi persi per errori: ${fmt2(S.lost)}`:'';}
   else if(a.start){K='Inizio turno';H='Tira i dadi';E='';}
   else if(hide&&S.blind){K=`Turno ${turnNo()} di ${V.turns} · senza consigli`;H=S.roll?'Fai la tua mossa':'Tira i dadi';E='A fine partita vedi gli errori e quanti punti attesi ti sono costati.';}
-  else if(hide){K=`Lancio ${S.roll} · allenamento`;H='Fai la tua mossa';E='Il consiglio compare dopo, con il costo dell\'eventuale errore.';}
+  else if(hide&&free){K=`Lancio ${S.roll} · consiglio spento`;H='Fai la tua mossa';E='Accendi il consiglio con il pulsante qui sopra, quando ti serve.';}
+  else if(hide){K=`Lancio ${S.roll} · guidato`;H='Fai la tua mossa';E='Il consiglio compare dopo, con il costo dell\'eventuale errore.';}
   else if(a.keeps){
     const b=a.keeps[0];K=`Lancio ${S.roll} di 3`;
     const all=b.keep.length===V.nd;
@@ -526,12 +602,12 @@ function renderAdvice(){
 
 function renderCard(){
   const st=state(), a=ready&&!S.edit?analysis():null;
-  const bestCat=a&&a.cats&&!S.train&&!S.blind&&S.roll===3?a.cats[0].cat:-1;
+  const bestCat=a&&a.cats&&!S.train&&!S.blind&&!S.rm&&S.roll===3?a.cats[0].cat:-1;
   const row=i=>{
     const v=S.scores[i], done=v!==null;
     let pv='';
     const allowed=!a||!a.cats||a.cats.some(c=>c.cat===i);
-    if(!done&&a&&a.cats){const c=a.cats.find(c=>c.cat===i);if(c){if(!S.train&&!S.blind)pv=`${c.pts} pt · −${fmt2(a.best-c.val)}`;else if(P.preview)pv=`${c.pts} pt`;if(S.pend===i)pv=`Tocca di nuovo: ${c.pts} pt`}}
+    if(!done&&a&&a.cats){const c=a.cats.find(c=>c.cat===i);if(c){if(!S.train&&!S.blind&&P.advice&&!S.rm)pv=`${c.pts} pt · −${fmt2(a.best-c.val)}`;else if(P.preview)pv=`${c.pts} pt`;if(S.pend===i)pv=`Tocca di nuovo: ${c.pts} pt`}}
     if(S.edit){
       let ctl;
       if(i<6){const opts=['',...Array.from({length:V.nd+1},(_,k)=>k*(i+1))];ctl=`<select data-e="${i}" aria-label="${N[i]}">${opts.map(o=>`<option value="${o}"${String(v??'')===String(o)?' selected':''}>${o===''?'—':o}</option>`).join('')}</select>`}
@@ -539,7 +615,7 @@ function renderCard(){
       else ctl=`<input data-e="${i}" inputmode="numeric" aria-label="${N[i]}" value="${v??''}" placeholder="—">`;
       return `<div class="row"><span class="nm">${N[i]}</span><span class="pv"></span>${ctl}</div>`;
     }
-    return `<button class="row${done?' done':''}${i===bestCat?' best':''}${S.pend===i&&!done?' pend':''}" data-c="${i}" ${done||S.roll===0||!diceOK()||!allowed?'disabled':''}><span class="nm">${N[i]}</span><span class="pv">${pv}</span><span class="pt">${done?v:''}</span></button>`;
+    return `<button class="row${done?' done':''}${i===bestCat?' best':''}${S.pend===i&&!done?' pend':''}" data-c="${i}" ${done||S.roll===0||!diceOK()||!allowed||rmWait()?'disabled':''}><span class="nm">${N[i]}</span><span class="pv">${pv}</span><span class="pt">${done?v:''}</span></button>`;
   };
   $('up').innerHTML=[0,1,2,3,4,5].map(row).join('');$('lo').innerHTML=lowerIdx().map(row).join('');
   const per=V.upT/21,par=[0,1,2,3,4,5].reduce((p,i)=>p+(S.scores[i]!==null?per*(i+1):0),0);
@@ -547,17 +623,47 @@ function renderCard(){
   $('upT').textContent=st.upRaw;$('bon').textContent=st.upRaw>=V.upT?V.bonus:0;$('bonL').textContent=`Bonus (≥ ${V.upT})`;$('tot').textContent=total();$('exRow').hidden=V.kind!=='yahtzee';$('exT').textContent=S.extra||0;
   $('upNeed').textContent=st.upRaw>=V.upT?'· bonus preso':par?`· ${diff>=0?'+':''}${diff} rispetto a "${['','uno','due','tre','quattro'][per]} per numero"`:'';
 }
-const render=anim=>{renderDice(anim);renderAdvice();renderCard();renderStatus();renderEnd();save();if(typeof renderLive==='function'){renderLive();livePush()}};
+let homeOn=true;
+const modeName=()=>S.live?'Multiplayer':S.blind?'Esame':S.guided?'Allenamento guidato':'Partita libera';
+function renderHome(){
+  const done=ready&&state().mask===V.full, cur=inGame()&&!done;
+  if(!homeOn){$('home').hidden=true;return}
+  $('home').hidden=false;$('play').hidden=true;$('endS').hidden=true;
+  const sum=cur?`<p class="hst">${modeName()} in corso · turno ${Math.min(V.turns,turnNo())}/${V.turns} · punti <b>${total()}</b></p>`
+    :done?`<p class="hst">Ultima partita finita · punti <b>${total()}</b></p>`:'<p class="hst">Nessuna partita in corso.</p>';
+  $('home').innerHTML=`<div class="wrap"><h2>Consigliere Yatzy</h2>${sum}<div class="hgrid">`
+    +(cur?`<button class="hcard" data-h="resume"><b>Riprendi partita</b><span>${modeName()}, da dove eri</span></button>`:'')
+    +(done?`<button class="hcard" data-h="resume"><b>Vedi fine partita</b><span>Voto, errori e occasioni</span></button>`:'')
+    +`<button class="hcard" data-h="free"><b>Partita libera</b><span>Giochi e il Consigliere ti aiuta quando vuoi</span></button>`
+    +`<button class="hcard" data-h="guided"><b>Allenamento guidato</b><span>Il sistema propone situazioni: scegli e scopri la mossa migliore</span></button>`
+    +`<button class="hcard" data-h="exam"><b>Esame</b><span>Niente aiuti e voto sulla qualità delle decisioni</span></button>`
+    +(S.rm?`<button class="hcard" data-h="room"><b>Stanza ${S.rm.code}</b><span>Torna al multiplayer in corso</span></button>`:'')
+    +`<button class="hcard" data-h="multi"><b>Multiplayer a turni</b><span>Crea o entra in una stanza con gli amici</span></button>`
+    +`<button class="hcard" data-h="stats"><b>Statistiche</b><span>Tabelle e probabilità</span></button>`
+    +`</div></div>`;
+}
+$('home').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(!b)return;const h=b.dataset.h;
+  if(h==='resume'){homeOn=false;render();return}
+  if(h==='room'){homeOn=false;render();return}
+  if(h==='stats'){openStats();return}
+  if(h==='multi'){if(inGame()&&!S.rm&&!confirm('Abbandonare la partita in corso?'))return;rmOpenMenu();return}
+  if((inGame()&&!(ready&&state().mask===V.full))&&!confirm('Abbandonare la partita in corso?'))return;
+  rmDetach();homeOn=false;newGame();
+  if(h==='exam'){S.blind=false;S.guided=false;S.train=false;render();openProf();return}
+  setMode(h);
+});
+$('homeBtn').addEventListener('click',()=>{homeOn=true;render()});
+const render=anim=>{renderDice(anim);renderAdvice();renderCard();renderStatus();renderEnd();renderHome();renderRoom();if(S.rm)rmCheck();save();if(typeof renderLive==='function'){renderLive();livePush()}};
 const snap=()=>{hist.push(JSON.stringify(S));if(hist.length>60)hist.shift()};
 
 $('dice').addEventListener('click',e=>{const b=e.target.closest('.die');if(!b)return;const i=+b.dataset.i;
   if(S.edit){snap();S.dice[i]=S.dice[i]%6+1;if(S.roll===0)S.roll=1;S.fb=null;S.pend=null;render();return}
-  if(S.roll===0||S.roll>=3)return;S.held[i]=S.held[i]?0:1;render()});
+  if(S.roll===0||S.roll>=3||rmWait())return;S.held[i]=S.held[i]?0:1;render()});
 $('rollBtn').addEventListener('click',()=>{
-  if(S.roll>=3)return;snap();
+  if(S.roll>=3||rmWait())return;snap();
   if(S.roll>0&&ready&&diceOK()){const a=analysis();const kept=S.dice.filter((v,i)=>S.held[i]).sort();
-    const me=a.keeps.find(k=>k.keep.join()===kept.join());const loss=a.best-me.val;S.moves++;S.lost+=loss;S.log.push({t:turnNo(),r:S.roll,d:S.dice.slice().sort().join('-'),k:'keep',h:!S.blind,me:'Tieni '+keepStr(kept),best:a.keeps[0].keep.length===V.nd?`Fermati e segna in ${N[a.cats[0].cat]} (${a.cats[0].pts})`:'Tieni '+keepStr(a.keeps[0].keep),loss,sp:spread(a.keeps.map(k=>k.val))});
-    S.fb=loss<0.005?{ok:1,l:0,t:`Lancio ${S.roll}: tenere ${keepStr(kept)} era la scelta migliore.`}:{ok:0,l:loss,t:`Lancio ${S.roll}: tenendo ${keepStr(kept)} hai perso ${fmt2(loss)} punti attesi. Meglio tenere ${keepStr(a.keeps[0].keep)}.`};}
+    const me=a.keeps.find(k=>k.keep.join()===kept.join());const loss=a.best-me.val;S.moves++;S.lost+=loss;S.log.push({t:turnNo(),r:S.roll,d:S.dice.slice().sort().join('-'),k:'keep',h:!S.blind,me:'Tieni '+keepStr(kept),best:a.keeps[0].keep.length===V.nd?`Fermati e segna in ${N[a.cats[0].cat]} (${a.cats[0].pts})`:'Tieni '+keepStr(a.keeps[0].keep),loss,sp:spread(a.keeps.map(k=>k.val)),why:loss>=0.05?whyKeep(kept,a.keeps[0].keep,me.val,a.best,a.keeps[0].keep.length===V.nd):''});
+    S.fb=loss<0.005?{ok:1,l:0,t:`Lancio ${S.roll}: tenere ${keepStr(kept)} era la scelta migliore.`}:{ok:0,l:loss,t:`Lancio ${S.roll}: ${whyKeep(kept,a.keeps[0].keep,me.val,a.best,a.keeps[0].keep.length===V.nd)}`};}
   else S.fb=null;
   S.dice=S.dice.map((v,i)=>S.roll>0&&S.held[i]&&v?v:rollDie(i));
   if(S.roll===0||P.unhold)S.held=Array(V.nd).fill(0);S.roll++;S.pend=null;if(P.sort)sortDice();render(true)});
@@ -567,20 +673,23 @@ document.querySelector('.card').addEventListener('click',e=>{const b=e.target.cl
   const loss=a.best-cv.val;S.moves++;S.lost+=loss;
   const bestShort=a.keeps&&a.keeps[0].keep.length<V.nd?'Tieni '+keepStr(a.keeps[0].keep)+' e ritira':`${N[a.cats[0].cat]} (${a.cats[0].pts})`;
   const tn=turnNo(), Es=YZ.ev(st.mask,st.up,st.yf);
-  S.log.push({t:tn,k:'score',h:!S.blind,r:S.roll,d:S.dice.slice().sort().join('-'),me:`${N[c]} (${cv.pts}${cv.extra?' +'+cv.extra:''})`,best:bestShort,loss,sp:spread(a.cats.map(x=>x.val))});
+  const wS=loss>=0.05?whyScore(c,cv,a):'';
+  S.log.push({t:tn,k:'score',h:!S.blind,r:S.roll,d:S.dice.slice().sort().join('-'),me:`${N[c]} (${cv.pts}${cv.extra?' +'+cv.extra:''})`,best:bestShort,loss,sp:spread(a.cats.map(x=>x.val)),why:wS});
   const tl=S.log.filter(e=>e.t===tn).reduce((x,e)=>x+e.loss,0);(S.turns=S.turns||[]).push({t:tn,c,pts:cv.pts,luck:cv.val-Es+tl,loss:tl});
-  const bestTxt=a.keeps&&a.keeps[0].keep.length<V.nd?`era meglio tenere ${keepStr(a.keeps[0].keep)} e ritirare`:`era meglio ${N[a.cats[0].cat]} (${a.cats[0].pts})`;
-  S.fb=loss<0.005?{ok:1,l:0,t:`${N[c]} con ${cv.pts}: mossa ottimale.`}:{ok:0,l:loss,t:`${N[c]} con ${cv.pts}: persi ${fmt2(loss)} punti attesi, ${bestTxt}.`};
-  S.scores[c]=cv.pts;S.extra=(S.extra||0)+(cv.extra||0);S.roll=0;S.dice=Array(V.nd).fill(0);S.held=Array(V.nd).fill(0);render()});
+  S.fb=loss<0.005?{ok:1,l:0,t:`${N[c]} con ${cv.pts}: mossa ottimale.`}:{ok:0,l:loss,t:`${whyScore(c,cv,a)} Hai perso ${fmt2(loss)} punti attesi.`};
+  S.scores[c]=cv.pts;S.extra=(S.extra||0)+(cv.extra||0);S.roll=0;S.dice=Array(V.nd).fill(0);S.held=Array(V.nd).fill(0);
+  if(S.rm&&RM&&RM.mode==='turns')rmMove(c,cv.pts,cv.extra||0,total());
+  if(S.guided){const g=S.gs||(S.gs={n:0,ok:0});g.n++;if(loss<0.005)g.ok++;const fb=S.fb;randomSituation();S.fb=fb}
+  render()});
 document.querySelector('.card').addEventListener('change',e=>{const el=e.target.closest('[data-e]');if(!el)return;snap();const i=+el.dataset.e;const v=el.value.trim();S.scores[i]=v===''||isNaN(+v)?null:+v;Tkey='';render()});
 $('editBtn').addEventListener('click',()=>{S.edit=!S.edit;if(!S.edit&&P.sort)sortDice();render()});
-$('trainBtn').addEventListener('click',()=>{S.train=!S.train;if(S.train)S.blind=false;render()});
+$('modes').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b)setMode(b.dataset.m)});
+$('advBtn').addEventListener('click',()=>{P.advice=!P.advice;saveP();render()});
 const inGame=()=>S.roll>0||S.scores.some(v=>v!==null);
 const newGame=()=>Object.assign(S,{extra:0,scores:Array(V.nc).fill(null),dice:Array(V.nd).fill(0),held:Array(V.nd).fill(0),roll:0,lost:0,moves:0,fb:null,log:[],turns:[],gid:Date.now(),pend:null});
-$('blindBtn').addEventListener('click',()=>{if(S.blind){S.blind=false;S.fb=null;render();return}openProf()});
 $('trayband').addEventListener('click',e=>{if(e.target.closest('#profChange'))openProf()});
 function openProf(){
-  $('pan').innerHTML=`<div class="ph"><h2 id="setT">Chi gioca?</h2><button class="xbtn" id="setX">Chiudi</button></div><p class="note">La modalità senza consigli salva voto, fortuna e storico nel profilo scelto.${inGame()?' Scegliendo un profilo parte una nuova partita.':''}</p>${API?'<div class="ltools"><input class="inp" type="password" id="pwd" placeholder="Password" aria-label="Password profilo" style="width:14ch;font-size:16px"></div><p class="note" id="authMsg">La prima volta che scegli un profilo, la password che scrivi diventa quella del profilo.</p>':''}<div class="profs">${PROFS.map(pr=>{const h=histG(pr);return `<button data-prof="${pr}"${S.prof===pr?' aria-pressed="true"':''}><b>${pr}</b><span>${h.length?`${h.length} ${h.length===1?'partita':'partite'} · voto medio ${Math.round(h.reduce((a,r)=>a+(r.v2??r.v*10),0)/h.length)} · record ${Math.max(...h.map(r=>r.tot))}`:'Nessuna partita ancora'}</span></button>`}).join('')}</div>`;
+  $('pan').innerHTML=`<div class="ph"><h2 id="setT">Chi gioca?</h2><button class="xbtn" id="setX">Chiudi</button></div><p class="note">L'esame salva voto, fortuna e storico nel profilo scelto.${inGame()?' Scegliendo un profilo parte una nuova partita.':''}</p>${API?'<div class="ltools"><input class="inp" type="password" id="pwd" placeholder="Password" aria-label="Password profilo" style="width:14ch;font-size:16px"></div><p class="note" id="authMsg">La prima volta che scegli un profilo, la password che scrivi diventa quella del profilo.</p>':''}<div class="profs">${PROFS.map(pr=>{const h=histG(pr);return `<button data-prof="${pr}"${S.prof===pr?' aria-pressed="true"':''}><b>${pr}</b><span>${h.length?`${h.length} ${h.length===1?'partita':'partite'} · voto medio ${Math.round(h.reduce((a,r)=>a+(r.v2??r.v*10),0)/h.length)} · record ${Math.max(...h.map(r=>r.tot))}`:'Nessuna partita ancora'}</span></button>`}).join('')}</div>`;
   $('sheet').classList.add('open');$('setX').focus();
 }
 // Sceglie il profilo dopo il controllo della password. Ritorna false se non è entrato.
@@ -593,7 +702,7 @@ async function pickProf(pr,pwd){
 }
 $('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.roll=+b.dataset.r;if(!diceOK())S.dice=S.dice.map(v=>v||1);render()});
 $('undo').addEventListener('click',()=>{if(!hist.length)return;S=Object.assign(JSON.parse(hist.pop()),{edit:S.edit});render()});
-$('newg').addEventListener('click',()=>{snap();newGame();ARM=null;render()});
+$('newg').addEventListener('click',()=>{snap();newGame();if(S.guided)randomSituation();ARM=null;render()});
 
 
 function sortDice(){const z=S.dice.map((v,i)=>[v,S.held[i]]).sort((a,b)=>(a[0]||9)-(b[0]||9));S.dice=z.map(x=>x[0]);S.held=z.map(x=>x[1])}
@@ -602,7 +711,7 @@ const OPTS=[
  ['Gioco'],
  ['sort','sw','Dadi sempre in ordine','Dopo ogni lancio i dadi si dispongono dal più basso al più alto, insieme al loro stato di "tenuto".'],
  ['confirm','sw','Conferma prima di segnare','Il primo tocco su una casella la evidenzia, il secondo segna. Evita di segnare per sbaglio.'],
- ['preview','sw','Punti nelle caselle in allenamento e senza consigli','Mostra solo quanti punti faresti in ogni casella, senza dire quale conviene.'],
+ ['preview','sw','Punti nelle caselle in allenamento guidato ed esame','Mostra solo quanti punti faresti in ogni casella, senza dire quale conviene.'],
  ['unhold','sw','Sblocca i dadi a ogni lancio','Dopo ogni lancio nessun dado resta tenuto: scegli ogni volta da capo.'],
  ['nAlt','ch','Alternative mostrate nel consiglio','',[[3,'3'],[5,'5'],[8,'8']]],
  ['sev','ch','Severità della valutazione','Cambia le soglie di Imprecisione, Errore ed Errore grave. Il voto su 100 non cambia.',[['morbida','Morbida'],['normale','Normale'],['severa','Severa']]],
@@ -630,7 +739,7 @@ $('setBtn').addEventListener('click',openSet);
 $('sheet').addEventListener('click',e=>{
   if(e.target===$('sheet')||e.target.closest('#setX')){closeSet();return}
   const pb=e.target.closest('[data-prof]');
-  if(pb){const pr=pb.dataset.prof;pickProf(pr,$('pwd')?$('pwd').value:'').then(ok=>{if(!ok)return;if(inGame()&&(S.prof!==pr||!S.blind))newGame();S.prof=pr;S.blind=true;S.train=false;S.fb=null;closeSet();render()});return}
+  if(pb){const pr=pb.dataset.prof;pickProf(pr,$('pwd')?$('pwd').value:'').then(ok=>{if(!ok)return;if(inGame()&&(S.prof!==pr||!S.blind))newGame();if(S.prof!==pr)rmDetach();homeOn=false;S.prof=pr;S.blind=true;S.train=false;S.guided=false;S.fb=null;closeSet();render()});return}
   const rb=e.target.closest('[data-reset]');
   if(rb){const pr=rb.dataset.reset;if(ARM===pr){resetHist(pr);ARM=null}else ARM=pr;const y=$('pan').scrollTop;renderSet();$('pan').scrollTop=y;return}
   if(e.target.closest('#setR')){P=Object.assign({},PDEF)}
@@ -674,7 +783,7 @@ function onMsg(m){
   }
   renderLive();
 }
-async function startLiveGame(g){const G=LV.games[g]||{};if(G.v&&G.v!==V.id)await setVariant(G.v);S.live.g=g;S.live.same=!!G.same;S.live.seed=G.seed||0;S.live.offer=null;newGame();S.blind=true;S.train=false;render();livePush(true)}
+async function startLiveGame(g){const G=LV.games[g]||{};if(G.v&&G.v!==V.id)await setVariant(G.v);S.live.g=g;S.live.same=!!G.same;S.live.seed=G.seed||0;S.live.offer=null;newGame();S.blind=true;S.train=false;S.guided=false;render();livePush(true)}
 function connect(){
   if(LV.es){LV.es.close();LV.es=null}LV.seen=new Set();LV.pl={};LV.res={};LV.games={};LV.maxG=0;setSt('conn');
   try{const es=new EventSource(NTFY+'/'+topic()+'/sse?since=all');LV.es=es;
@@ -687,7 +796,7 @@ function connect(){
 const CODEA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newCode=()=>Array.from({length:5},()=>CODEA[Math.floor(Math.random()*CODEA.length)]).join('');
 function createRoom(same){const code=newCode(),seed=Math.floor(Math.random()*1e9);S.live={code,g:0,same,seed,host:true};connect();
-  pub({k:'game',g:1,same,seed,by:S.prof,v:V.id}).then(()=>{});S.live.g=1;LV.games[1]={same,seed,v:V.id};LV.maxG=1;newGame();S.blind=true;S.train=false;try{history.replaceState(null,'','#stanza-'+code)}catch(e){location.hash='stanza-'+code}render();livePush(true)}
+  pub({k:'game',g:1,same,seed,by:S.prof,v:V.id}).then(()=>{});S.live.g=1;LV.games[1]={same,seed,v:V.id};LV.maxG=1;newGame();S.blind=true;S.train=false;S.guided=false;try{history.replaceState(null,'','#stanza-'+code)}catch(e){location.hash='stanza-'+code}render();livePush(true)}
 function joinRoom(code){S.live={code:code.toUpperCase(),g:0};connect();try{history.replaceState(null,'','#stanza-'+S.live.code)}catch(e){}render()}
 function leaveRoom(){if(LV.es)LV.es.close();LV.es=null;S.live=null;setSt('off');try{history.replaceState(null,'',location.pathname)}catch(e){location.hash=''}render()}
 function openLive(code){
@@ -864,8 +973,196 @@ $('statBtn').addEventListener('click',openStats);
 $('sheet').addEventListener('click',e=>{const b=e.target.closest('[data-stv]');if(b){STV=b.dataset.stv;renderStats()}});
 window.addEventListener('resize',()=>{if($('stDist'))drawStat()});
 
+/* ---- Multiplayer a turni (stanze sul Worker) ---- */
+let RM=null, RMJS='', RMT=null;
+function rmMe(){return S.prof}
+function rmCred(){return {name:SESS?.name,password:SESS?.password}}
+function rmOn(){return !!(S.rm&&!homeOn)}
+function rmWait(){
+  if(!S.rm)return false;
+  if(!RM||RM.status!=='playing'||S.rmBusy)return true;
+  if(RM.mode==='turns'){
+    if(RM.over)return true;
+    return RM.players[RM.k%RM.players.length]!==rmMe();
+  }
+  return S.rm.sub===S.rm.n;
+}
+function rmDetach(){
+  if(RMT){clearInterval(RMT);RMT=null}
+  S.rm=null;RM=null;RMJS='';S.rmBusy=false;
+  document.body.classList.remove('inroom');
+  save();
+}
+async function rmCall(path,body){
+  const r=await apiCall('/api/room/'+path,Object.assign(rmCred(),body||{}));
+  if(r.status===401||r.status===404){rmDetach();render()}
+  return r;
+}
+function rmStart(){
+  if(RMT)clearInterval(RMT);
+  rmPoll();
+  RMT=setInterval(rmPoll,2500);
+}
+async function rmPoll(){
+  if(!S.rm)return;
+  const r=await rmCall('get',{code:S.rm.code});
+  if(r.status===200&&r.j&&r.j.room)rmApply(r.j.room);
+}
+function rmApply(room){
+  if(!S.rm)return;
+  const js=JSON.stringify(room);
+  if(js===RMJS)return;
+  RMJS=js;RM=room;
+  if(room.mode==='turns'){
+    if(room.g!==S.rm.n){S.rm.n=room.g;S.rm.sub=0;newGame()}
+    const me=room.cur&&room.cur[rmMe()];
+    if(me&&!S.rmBusy&&S.roll===0){S.scores=me.scores.slice();S.extra=me.extra||0}
+  }else{
+    const k=((room.free||{})[rmMe()]||[]).length;
+    if(k>S.rm.sub){S.rm.sub=k;if(S.rm.n<=k){S.rm.n=k+1;newGame()}}
+  }
+  render();
+}
+async function rmMove(c,pts,extra,tot){
+  S.rmBusy=true;
+  const r=await rmCall('move',{code:S.rm.code,c,pts,extra,tot});
+  S.rmBusy=false;
+  if(r.status!==200){RMJS='';await rmPoll()}
+  else if(r.j&&r.j.room)rmApply(r.j.room);
+  render();
+}
+async function rmCheck(){
+  if(!S.rm||!RM||RM.mode!=='free'||S.rm.sub===S.rm.n||S.rmBusy)return;
+  if(state().mask!==V.full)return;
+  S.rmBusy=true;
+  const g=S.rm.n, scores=S.scores.slice(), extra=S.extra||0, tot=total();
+  const r=await rmCall('submit',{code:S.rm.code,g,scores,extra,tot});
+  S.rmBusy=false;
+  if(r.status===200||r.status===409)S.rm.sub=g;
+  if(r.j&&r.j.room)rmApply(r.j.room);
+  render();
+}
+async function rmNext(){
+  const r=await rmCall('next',{code:S.rm.code});
+  if(r.j&&r.j.room)rmApply(r.j.room);
+  render();
+}
+function rmLeaveRoom(){rmCall('leave',{code:S.rm.code}).finally(()=>{rmDetach();render()})}
+function renderRoom(){
+  const sec=$('roomSec');
+  document.body.classList.toggle('inroom',!!S.rm);
+  if(!rmOn()||!RM){sec.hidden=true;sec.innerHTML='';return}
+  sec.hidden=false;
+  const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const host=RM.host===rmMe(), n=RM.players.length;
+  const rows=RM.players.map(p=>{
+    const cur=RM.cur&&RM.cur[p];
+    const tt=RM.mode==='free'?`${((RM.free&&RM.free[p])||[]).length}/${RM.games} partite`:`${cur?cur.tot:0} pt`;
+    const act=RM.mode==='turns'&&RM.status==='playing'&&!RM.over&&RM.players[RM.k%n]===p;
+    return `<li class="${act?'act':''}"><b>${esc(p)}</b>${p===RM.host?' ·host':''} <span>${tt}</span>${act?' ← turno':''}</li>`;
+  }).join('');
+  let info='';
+  if(RM.status==='done')info='Serie conclusa.';
+  else if(RM.status==='lobby')info='In attesa di giocatori. Il host avvia quando siete pronti (minimo 2).';
+  else if(RM.mode==='turns'){
+    if(RM.over)info=`Turno finito per tutti. Partita ${RM.g}/${RM.games}.`;
+    else info=`Turno di <b>${esc(RM.players[RM.k%n])}</b> · partita ${RM.g}/${RM.games}`;
+  }else info=`Partita libera · partita ${S.rm.n}/${RM.games}`;
+  let past='';
+  if(RM.mode==='turns'&&RM.past&&RM.past.length)past='<p class="rmp">Partite chiuse: '+RM.past.map(p=>{const t=Object.entries(p.tot||{}).sort((a,b)=>b[1]-a[1]);return '#'+p.g+' '+esc(t.length?t[0][0]+' '+t[0][1]:'')}).join(' · ')+'</p>';
+  let btns=`<button data-rmx="copy">Copia codice</button>`;
+  if(RM.status==='lobby'&&host)btns+=`<button data-rmx="start" ${n<2?'disabled':''}>Avvia</button>`;
+  if(RM.status==='playing'&&RM.mode==='turns'&&RM.over)btns+=`<button data-rmx="next">${RM.g>=RM.games?'Chiudi la serie':'Partita successiva'}</button>`;
+  if(RM.status==='playing'&&RM.mode==='free'&&S.rm.sub===S.rm.n&&S.rm.n<RM.games)btns+=`<button data-rmx="fnext">Partita successiva</button>`;
+  if(RM.status==='lobby')btns+=`<button data-rmx="leave">Esci</button>`;
+  sec.innerHTML=`<h2>Stanza <span class="rmc">${esc(RM.code)}</span></h2><p class="rmi">${info}</p><ul class="rml">${rows}</ul>${past}<div class="rmb">${btns}</div>`;
+}
+function rmOpenMenu(){
+  if(!SESS||SESS.name!==S.prof){openProf();return}
+  $('pan').innerHTML=`<div class="ph"><h2 id="setT">Multiplayer a turni</h2><button class="xbtn" id="setX">Chiudi</button></div>
+    <p class="rmi">Scegli il formato della serie.</p>
+    <div class="rmf">
+      <b>Tipo</b>
+      <button data-rf="mode:turns" class="on">A turni</button>
+      <button data-rf="mode:free">Partita libera (senza turni)</button>
+    </div>
+    <div class="rmf">
+      <b>Partite</b>
+      <button data-rf="games:3" class="on">3</button>
+      <button data-rf="games:5">5</button>
+      <button data-rf="games:7">7</button>
+      <input id="rmGc" type="number" min="1" max="30" placeholder="Altro">
+    </div>
+    <div class="rmf"><b>Variante</b><select id="rmVar">${Object.keys(YZ.VARIANTS).filter(k=>k!=='maxi').map(k=>`<option value="${k}" ${k===S.var?'selected':''}>${esc2(YZ.VARIANTS[k].name)}</option>`).join('')}</select></div>
+    <div class="rmb"><button data-rm="create">Crea stanza</button></div>
+    <div class="rmf"><b>Entra</b><input id="rmCode" maxlength="8" placeholder="Codice"><button data-rm="join">Entra</button></div>
+    <p class="rmi" id="rmMsg"></p>`;
+  rmSel={mode:'turns',games:3};
+  $('sheet').classList.add('open');
+}
+function esc2(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+let rmSel={mode:'turns',games:3};
+async function rmEnter(room){
+  const same=S.rm&&S.rm.code===room.code;
+  if(room.variant!==V.id)await setVariant(room.variant,true);
+  S.rm={code:room.code,n:room.g||1,sub:0};
+  RMJS='';
+  if(!same){newGame()}
+  S.blind=false;S.train=false;S.guided=false;S.rmBusy=false;
+  homeOn=false;
+  rmApply(room);
+  rmStart();
+  render();
+}
+async function rmCreate(){
+  const msg=$('rmMsg');
+  const g=rmSel.games;
+  const variant=$('rmVar').value;
+  if(variant!==V.id)await setVariant(variant,true);
+  const body={mode:rmSel.mode,games:g,variant,nc:V.nc,turns:V.turns};
+  const r=await rmCall('create',body);
+  if(r.status!==200||!r.j||!r.j.room){msg.textContent='Non riesco a creare la stanza.';return}
+  $('sheet').classList.remove('open');
+  await rmEnter(r.j.room);
+}
+async function rmJoin(){
+  const msg=$('rmMsg');
+  const code=($('rmCode').value||'').trim().toUpperCase();
+  if(!code){msg.textContent='Scrivi il codice della stanza.';return}
+  const r=await rmCall('join',{code});
+  if(r.status!==200||!r.j||!r.j.room){msg.textContent=r.status===409?'Stanza piena o già iniziata.':'Stanza non trovata.';return}
+  $('sheet').classList.remove('open');
+  await rmEnter(r.j.room);
+}
+$('sheet').addEventListener('click',async e=>{
+  const f=e.target.closest('[data-rf]');
+  if(f){
+    const [k,v]=f.dataset.rf.split(':');
+    if(k==='mode')rmSel.mode=v;
+    if(k==='games'){rmSel.games=+v;$('rmGc').value=''}
+    f.parentElement.querySelectorAll('[data-rf]').forEach(b=>b.classList.toggle('on',b===f));
+    return;
+  }
+  const x=e.target.closest('[data-rm]');
+  if(x){x.dataset.rm==='create'?rmCreate():rmJoin();return}
+});
+$('sheet').addEventListener('input',e=>{
+  if(e.target.id==='rmGc'){const v=parseInt(e.target.value,10);if(v>=1&&v<=30)rmSel.games=v}
+});
+$('roomSec').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-rmx]');
+  if(!b||!S.rm)return;
+  const a=b.dataset.rmx;
+  if(a==='copy'){try{navigator.clipboard.writeText(S.rm.code)}catch(_){}return}
+  if(a==='start'){await rmCall('start',{code:S.rm.code});rmPoll();return}
+  if(a==='next'){await rmNext();return}
+  if(a==='fnext'){S.rm.n++;newGame();render();return}
+  if(a==='leave'){rmLeaveRoom();return}
+});
+
 render();
 setVariant(S.var,true);
+if(S.rm){S.rmBusy=false;if(SESS&&SESS.name===S.prof){rmStart()}else rmDetach()}
 }
 </script>
 </body>
