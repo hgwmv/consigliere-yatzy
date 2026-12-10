@@ -34,6 +34,15 @@ Il progetto diventa una piattaforma di Yatzy per gli amici, con profili, multipl
 - Layout di gioco: dadi a sinistra e foglietto a destra su desktop; dadi sopra e foglietto sotto su telefono, senza scorrere.
 - Statistiche spostate fuori dalla partita.
 
+### Correzioni
+- Con il consiglio spento non vengono più evidenziati i dadi da tenere né la casella migliore.
+- Nell'esame non si possono più inserire i dadi a mano né annullare le mosse, così il voto non si può alterare.
+- Dopo un cambio di variante «Annulla» non ripristina più una partita di un'altra variante.
+- Il testo che spiega quanti dadi tenere ora è coerente con il consiglio.
+- Il confronto di fine partita in una stanza live compare anche se il risultato dell'altro giocatore arriva dopo.
+- Il live funziona correttamente anche con la variante Maxi (6 dadi, 20 caselle).
+- In una stanza live la variante è bloccata a quella scelta alla creazione.
+
 ## 1.0.0
 
 Versione iniziale: ottimizzatore Yatzy con strategia ottimale, varianti di casa e statistiche.

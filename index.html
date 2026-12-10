@@ -357,7 +357,7 @@ const pat=d=>{const c={};d.forEach(v=>c[v]=(c[v]||0)+1);const n=Object.values(c)
 const whyKeep=(kept,best,mev,bev,stop)=>{
   const s=stop?`Il consiglio era fermarsi e segnare subito (valore atteso ${fmt2(bev)}).`:`Il consiglio tiene ${keepStr(best)} (${pat(best)}, valore atteso ${fmt2(bev)}).`;
   const r=stop?'Con questi dadi la casella migliore vale più di quanto possa rendere rilanciare.'
-    :best.length>kept.length?'Rilanciare più dadi dà più possibilità di costruire la combinazione che ti manca.'
+    :best.length>kept.length?'Conviene tenere più dadi: quelli in più ti avvicinano a una combinazione che vale, e rilanciarli rischia di perderla.'
     :best.length<kept.length?'Conviene tenere meno dadi e rilanciare il resto: hai più margine per cercare combinazioni migliori.'
     :'Stesso numero di dadi, ma quelli consigliati puntano meglio alle caselle ancora libere.';
   return `Hai tenuto ${keepStr(kept)} (${pat(kept)}, valore atteso ${fmt2(mev)}). ${s} ${r}`;};
@@ -506,7 +506,7 @@ function renderEnd(){
     cmp=`<h3>Confronto nella stanza</h3><div class="scroll"><table><thead><tr><th>Giocatore</th><th>Punti</th><th>Voto</th><th>Fortuna</th><th>Persi</th></tr></thead><tbody>${ps.map(p=>`<tr class="${p===S.prof?'me':''}"><td>${esc(p)}</td><td>${RS[p].tot}</td><td>${RS[p].voto}</td><td>${sg(RS[p].luck)}</td><td>${fmt(RS[p].lost)}</td></tr>`).join('')}</tbody></table></div>`}
   else if(!S.live)cmp='<p class="note">Vuoi confrontarti con gli altri? Gioca una partita live: ognuno dal suo telefono, con gli stessi lanci.</p>';
   const hero=`<div class="endH"><div><p class="kicker">${exam?'Esame':'Partita finita'}${S.prof?' · '+esc(S.prof):''} · ${esc(V.name)}</p><div class="score">${exam?fmt2(vx/10):tot}</div><p>${exam?`Voto sulle decisioni, non sul punteggio (${tot} punti) · `:''}${votoLbl(v)} · ${lucLbl(lp)}${ST?` · la strategia ottimale fa in media ${fmt(ST.mean)} punti`:''}</p>
-   <div class="endA"><button class="tbtn" data-act="new">Nuova partita</button><button class="tbtn" data-act="undo">Annulla ultima mossa</button><button class="tbtn" data-act="lb">Classifiche e trofei</button></div></div>
+   <div class="endA"><button class="tbtn" data-act="new">Nuova partita</button><button class="tbtn" data-act="undo"${exam?' hidden':''}>Annulla ultima mossa</button><button class="tbtn" data-act="lb">Classifiche e trofei</button></div></div>
    <div class="hs"><div><b>${exam?fmt2(vx/10)+'<small>/10</small>':v+'<small>/100</small>'}</b><span>${exam?'voto dell\'esame':'voto della partita'}</span></div><div><b>${sg(luck)}</b><span>fortuna, in punti attesi</span></div><div><b>${fmt(lost)}</b><span>punti persi per errori</span></div></div></div>`;
   const grades=`<h3>Valutazione delle decisioni</h3><p class="note">Precisione: <strong>${L.length?Math.round(100*good/L.length):100}%</strong> delle mosse migliori o eccellenti · ${L.length} mosse in tutto</p><div class="grs">${GR.map((gr,k)=>`<div>${badge(gr)}<b>${cnt[k]}</b></div>`).join('')}</div>`;
   const errH=`<div class="rev"><h3>Errori più costosi</h3>${errs.length?`<ol>${errs.map(item).join('')}</ol>`:'<p>Nessun errore: ogni mossa è stata la migliore.</p>'}</div>`;
@@ -559,7 +559,9 @@ function setMode(m){
 }
 
 function renderDice(anim){
-  const a=ready&&!S.edit&&!S.train&&!S.blind&&!S.rm?analysis():null;
+  if(S.blind)S.edit=false;
+  $('editBtn').hidden=!!S.blind;$('undo').hidden=!!S.blind;
+  const a=ready&&!S.edit&&!S.train&&!S.blind&&!S.rm&&P.advice?analysis():null;
   let tipVals=null;
   if(a&&a.keeps){tipVals=a.keeps[0].keep.slice()}
   const tip=S.dice.map(v=>{if(!tipVals)return false;const i=tipVals.indexOf(v);if(i>=0){tipVals.splice(i,1);return true}return false});
@@ -602,7 +604,7 @@ function renderAdvice(){
 
 function renderCard(){
   const st=state(), a=ready&&!S.edit?analysis():null;
-  const bestCat=a&&a.cats&&!S.train&&!S.blind&&!S.rm&&S.roll===3?a.cats[0].cat:-1;
+  const bestCat=a&&a.cats&&!S.train&&!S.blind&&!S.rm&&P.advice&&S.roll===3?a.cats[0].cat:-1;
   const row=i=>{
     const v=S.scores[i], done=v!==null;
     let pv='';
@@ -658,12 +660,12 @@ const render=anim=>{renderDice(anim);renderAdvice();renderCard();renderStatus();
 const snap=()=>{hist.push(JSON.stringify(S));if(hist.length>60)hist.shift()};
 
 $('dice').addEventListener('click',e=>{const b=e.target.closest('.die');if(!b)return;const i=+b.dataset.i;
-  if(S.edit){snap();S.dice[i]=S.dice[i]%6+1;if(S.roll===0)S.roll=1;S.fb=null;S.pend=null;render();return}
+  if(S.edit&&!S.blind){snap();S.dice[i]=S.dice[i]%6+1;if(S.roll===0)S.roll=1;S.fb=null;S.pend=null;render();return}
   if(S.roll===0||S.roll>=3||rmWait())return;S.held[i]=S.held[i]?0:1;render()});
 $('rollBtn').addEventListener('click',()=>{
   if(S.roll>=3||rmWait())return;snap();
   if(S.roll>0&&ready&&diceOK()){const a=analysis();const kept=S.dice.filter((v,i)=>S.held[i]).sort();
-    const me=a.keeps.find(k=>k.keep.join()===kept.join());const loss=a.best-me.val;S.moves++;S.lost+=loss;S.log.push({t:turnNo(),r:S.roll,d:S.dice.slice().sort().join('-'),k:'keep',h:!S.blind,me:'Tieni '+keepStr(kept),best:a.keeps[0].keep.length===V.nd?`Fermati e segna in ${N[a.cats[0].cat]} (${a.cats[0].pts})`:'Tieni '+keepStr(a.keeps[0].keep),loss,sp:spread(a.keeps.map(k=>k.val)),why:loss>=0.05?whyKeep(kept,a.keeps[0].keep,me.val,a.best,a.keeps[0].keep.length===V.nd):''});
+    const me=a.keeps.find(k=>k.keep.join()===kept.join());const loss=a.best-me.val;S.moves++;S.lost+=loss;S.log.push({t:turnNo(),r:S.roll,d:S.dice.slice().sort().join('-'),k:'keep',h:!S.blind&&!S.train&&P.advice,me:'Tieni '+keepStr(kept),best:a.keeps[0].keep.length===V.nd?`Fermati e segna in ${N[a.cats[0].cat]} (${a.cats[0].pts})`:'Tieni '+keepStr(a.keeps[0].keep),loss,sp:spread(a.keeps.map(k=>k.val)),why:loss>=0.05?whyKeep(kept,a.keeps[0].keep,me.val,a.best,a.keeps[0].keep.length===V.nd):''});
     S.fb=loss<0.005?{ok:1,l:0,t:`Lancio ${S.roll}: tenere ${keepStr(kept)} era la scelta migliore.`}:{ok:0,l:loss,t:`Lancio ${S.roll}: ${whyKeep(kept,a.keeps[0].keep,me.val,a.best,a.keeps[0].keep.length===V.nd)}`};}
   else S.fb=null;
   S.dice=S.dice.map((v,i)=>S.roll>0&&S.held[i]&&v?v:rollDie(i));
@@ -675,15 +677,15 @@ document.querySelector('.card').addEventListener('click',e=>{const b=e.target.cl
   const bestShort=a.keeps&&a.keeps[0].keep.length<V.nd?'Tieni '+keepStr(a.keeps[0].keep)+' e ritira':`${N[a.cats[0].cat]} (${a.cats[0].pts})`;
   const tn=turnNo(), Es=YZ.ev(st.mask,st.up,st.yf);
   const wS=loss>=0.05?whyScore(c,cv,a):'';
-  S.log.push({t:tn,k:'score',h:!S.blind,r:S.roll,d:S.dice.slice().sort().join('-'),me:`${N[c]} (${cv.pts}${cv.extra?' +'+cv.extra:''})`,best:bestShort,loss,sp:spread(a.cats.map(x=>x.val)),why:wS});
+  S.log.push({t:tn,k:'score',h:!S.blind&&!S.train&&P.advice,r:S.roll,d:S.dice.slice().sort().join('-'),me:`${N[c]} (${cv.pts}${cv.extra?' +'+cv.extra:''})`,best:bestShort,loss,sp:spread(a.cats.map(x=>x.val)),why:wS});
   const tl=S.log.filter(e=>e.t===tn).reduce((x,e)=>x+e.loss,0);(S.turns=S.turns||[]).push({t:tn,c,pts:cv.pts,luck:cv.val-Es+tl,loss:tl});
   S.fb=loss<0.005?{ok:1,l:0,t:`${N[c]} con ${cv.pts}: mossa ottimale.`}:{ok:0,l:loss,t:`${whyScore(c,cv,a)} Hai perso ${fmt2(loss)} punti attesi.`};
   S.scores[c]=cv.pts;S.extra=(S.extra||0)+(cv.extra||0);S.roll=0;S.dice=Array(V.nd).fill(0);S.held=Array(V.nd).fill(0);
   if(S.rm&&RM&&RM.mode==='turns')rmMove(c,cv.pts,cv.extra||0,total());
   if(S.guided){const g=S.gs||(S.gs={n:0,ok:0});g.n++;if(loss<0.005)g.ok++;const fb=S.fb;randomSituation();S.fb=fb}
   render()});
-document.querySelector('.card').addEventListener('change',e=>{const el=e.target.closest('[data-e]');if(!el)return;snap();const i=+el.dataset.e;const v=el.value.trim();S.scores[i]=v===''||isNaN(+v)?null:+v;Tkey='';render()});
-$('editBtn').addEventListener('click',()=>{S.edit=!S.edit;if(!S.edit&&P.sort)sortDice();render()});
+document.querySelector('.card').addEventListener('change',e=>{const el=e.target.closest('[data-e]');if(!el||S.blind)return;snap();const i=+el.dataset.e;const v=el.value.trim();S.scores[i]=v===''||isNaN(+v)?null:+v;Tkey='';render()});
+$('editBtn').addEventListener('click',()=>{if(S.blind)return;S.edit=!S.edit;if(!S.edit&&P.sort)sortDice();render()});
 $('modes').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b)setMode(b.dataset.m)});
 $('advBtn').addEventListener('click',()=>{P.advice=!P.advice;saveP();render()});
 const inGame=()=>S.roll>0||S.scores.some(v=>v!==null);
@@ -702,7 +704,7 @@ async function pickProf(pr,pwd){
   return true;
 }
 $('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.roll=+b.dataset.r;if(!diceOK())S.dice=S.dice.map(v=>v||1);render()});
-$('undo').addEventListener('click',()=>{if(!hist.length)return;S=Object.assign(JSON.parse(hist.pop()),{edit:S.edit});render()});
+$('undo').addEventListener('click',()=>{if(!hist.length||S.blind)return;S=Object.assign(JSON.parse(hist.pop()),{edit:S.edit});render()});
 $('newg').addEventListener('click',()=>{snap();newGame();if(S.guided)randomSituation();ARM=null;render()});
 
 
@@ -774,11 +776,11 @@ function onMsg(m){
   if(!d||typeof d!=='object')return;
   if(d.k==='game'){const g=num(d.g);if(g<1)return;LV.games[g]={same:!!d.same,seed:num(d.seed),by:okP(d.by)?d.by:'',v:YZ.VARIANTS[d.v]?d.v:'casa'};
     if(g>LV.maxG)LV.maxG=g;
-    if(S.live&&(!S.live.g||g>S.live.g)){const st=state();const mine=st.mask===32767||!inGame();
+    if(S.live&&(!S.live.g||g>S.live.g)){const st=state();const mine=st.mask===V.full||!inGame();
       if(!S.live.g||mine){startLiveGame(g)}else S.live.offer=g}
   } else if(d.k==='state'&&okP(d.p)){const g=num(d.g);
     const sc=Array.isArray(d.sc)&&d.sc.length<=20?d.sc.map(x=>x===null?null:num(x)):[];
-    const o={p:d.p,g,sc,tot:num(d.tot),up:num(d.up),turn:num(d.turn,1),roll:num(d.roll),dice:Array.isArray(d.dice)?d.dice.slice(0,5).map(x=>Math.min(6,Math.max(0,num(x)))):[0,0,0,0,0],done:!!d.done,t:num(d.t)};
+    const o={p:d.p,g,sc,tot:num(d.tot),up:num(d.up),turn:num(d.turn,1),roll:num(d.roll),dice:Array.isArray(d.dice)?d.dice.slice(0,6).map(x=>Math.min(6,Math.max(0,num(x)))):[0,0,0,0,0],done:!!d.done,t:num(d.t)};
     const k=d.p+'|'+g;if(!LV.pl[k]||LV.pl[k].t<=o.t)LV.pl[k]=o;
     if(o.done&&d.res){(LV.res[g]=LV.res[g]||{})[d.p]={tot:num(d.res.tot),voto:num(d.res.voto),luck:num(d.res.luck),lost:num(d.res.lost)};if(S.live&&g===S.live.g&&d.p!==S.prof)renderEnd()}
   }
@@ -884,7 +886,7 @@ async function setVariant(id,keepGame){
   if(!YZ.VARIANTS[id])id='casa';
   ready=false;$('advK').textContent='Caricamento';$('advH').textContent='Carico la strategia…';$('advE').textContent='';
   try{await loadTable(id)}catch(err){ready=YZ.hasTable(V.id);render();$('advK').textContent='Errore';$('advH').textContent='Non riesco a caricare la strategia di questa variante.';$('advE').textContent=String(err);return}
-  V=YZ.use(id);N=V.names;S.var=id;ST=(window.STATS||{})[id]||null;Tkey='';
+  V=YZ.use(id);N=V.names;S.var=id;ST=(window.STATS||{})[id]||null;Tkey='';hist.length=0;
   if(!keepGame)newGame();
   $('varLine').textContent='Strategia ottimale · '+V.name;$('varBtn').textContent='Variante: '+V.name;
   ready=true;render();
