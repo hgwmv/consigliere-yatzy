@@ -425,10 +425,10 @@ let DM=null;
 function reportHTML(){
   const tot=total(),L=S.log,lost=S.lost,e0=E0(),luck=tot-e0+lost,v=voto(lost),lp=pctBelow(e0+luck),sp=pctBelow(tot);
   const st=state(),zeros=S.scores.filter((x,i)=>x===0&&!hid(i)).length,isK=e=>(e.k||(e.me.startsWith('Tieni')?'keep':'score'))==='keep';
-  const prec=Math.round(100*L.filter(e=>e.loss<0.5).length/L.length), hinted=L.filter(e=>e.h).length;
+  const prec=L.length?Math.round(100*L.filter(e=>e.loss<0.5).length/L.length):null, hinted=L.filter(e=>e.h).length;
   DM={tot,clean:Math.round(e0+luck)};
   if(S.blind)saveHist({gid:S.gid,d:new Date().toLocaleDateString('it-IT'),var:V.id,tot,v2:v,luck:+luck.toFixed(1),lost:+lost.toFixed(1),bon:st.upRaw>=V.upT?1:0,zeros,yz:S.scores[V.yz]>0?1:0,c100:V.rule===0&&S.scores[13]===100?1:0,pct:Math.round(sp)});
-  const H=histG().filter(r=>(r.var||'casa')===V.id),n=H.length,avg=f=>H.reduce((a,r)=>a+f(r),0)/n;
+  const H=histG().filter(r=>(r.var||'casa')===V.id&&!r.mp),n=H.length,avg=f=>H.reduce((a,r)=>a+f(r),0)/n;
   const zc=!ST?50:ST.zeros.reduce((a,c,i)=>a+(i<zeros?c:i===zeros?c/2:0),0)/ST.n*100;
   const uc=!ST?50:ST.upper.reduce((a,c,i)=>a+(i<st.upRaw?c:i===st.upRaw?c/2:0),0)/ST.n*100;
   const tr3=Math.round(V.turns/3),PH=[[1,tr3],[tr3+1,2*tr3],[2*tr3+1,V.turns]];const ph=PH.map(([a,b])=>L.filter(e=>e.t>=a&&e.t<=b).reduce((x,e)=>x+e.loss,0));
@@ -437,7 +437,7 @@ function reportHTML(){
   const bestT=T.length?T.reduce((a,b)=>b.luck>a.luck?b:a):null, worstT=T.length?T.reduce((a,b)=>b.luck<a.luck?b:a):null;
   const worstPh=ph.indexOf(Math.max(...ph)), worstTy=ty.reduce((a,b)=>b[2]>a[2]?b:a);
   return `<div class="rep">
-  <div class="vt"><div><p class="kicker">Voto della partita${S.prof?' · '+S.prof:''}</p><b class="vbig">${v}<small style="font-size:.45em">/100</small></b><p>${votoLbl(v)} · precisione ${prec}%</p></div>
+  <div class="vt"><div><p class="kicker">Voto della partita${S.prof?' · '+S.prof:''}</p><b class="vbig">${v}<small style="font-size:.45em">/100</small></b><p>${votoLbl(v)} · precisione ${prec===null?'—':prec+'%'}</p></div>
    <div><p class="kicker">Fortuna</p><b class="vbig">${sg(luck)}</b><p>${lucLbl(lp)} · più fortunata del ${Math.round(lp)}% delle partite</p></div>
    <div><p class="kicker">Punteggio</p><b class="vbig">${tot}</b><p>meglio del ${Math.round(sp)}% delle partite di un giocatore perfetto</p></div></div>
   <p class="eq">${fmt(e0)} attesi all'inizio <span class="g">${sg(luck)} fortuna</span> <span class="r">−${fmt(lost)} errori</span> = <strong>${tot}</strong></p>
@@ -640,6 +640,7 @@ function renderHome(){
     +(S.rm?`<button class="hcard" data-h="room"><b>Stanza ${S.rm.code}</b><span>Torna al multiplayer in corso</span></button>`:'')
     +`<button class="hcard" data-h="multi"><b>Multiplayer a turni</b><span>Crea o entra in una stanza con gli amici</span></button>`
     +`<button class="hcard" data-h="stats"><b>Statistiche</b><span>Tabelle e probabilità</span></button>`
+    +`<a class="hcard" href="changelog.html" style="text-decoration:none;color:inherit"><b>Novità</b><span>Aggiornamenti versione per versione</span></a>`
     +`</div></div>`;
 }
 $('home').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(!b)return;const h=b.dataset.h;
@@ -689,7 +690,7 @@ const inGame=()=>S.roll>0||S.scores.some(v=>v!==null);
 const newGame=()=>Object.assign(S,{extra:0,scores:Array(V.nc).fill(null),dice:Array(V.nd).fill(0),held:Array(V.nd).fill(0),roll:0,lost:0,moves:0,fb:null,log:[],turns:[],gid:Date.now(),pend:null});
 $('trayband').addEventListener('click',e=>{if(e.target.closest('#profChange'))openProf()});
 function openProf(){
-  $('pan').innerHTML=`<div class="ph"><h2 id="setT">Chi gioca?</h2><button class="xbtn" id="setX">Chiudi</button></div><p class="note">L'esame salva voto, fortuna e storico nel profilo scelto.${inGame()?' Scegliendo un profilo parte una nuova partita.':''}</p>${API?'<div class="ltools"><input class="inp" type="password" id="pwd" placeholder="Password" aria-label="Password profilo" style="width:14ch;font-size:16px"></div><p class="note" id="authMsg">La prima volta che scegli un profilo, la password che scrivi diventa quella del profilo.</p>':''}<div class="profs">${PROFS.map(pr=>{const h=histG(pr);return `<button data-prof="${pr}"${S.prof===pr?' aria-pressed="true"':''}><b>${pr}</b><span>${h.length?`${h.length} ${h.length===1?'partita':'partite'} · voto medio ${Math.round(h.reduce((a,r)=>a+(r.v2??r.v*10),0)/h.length)} · record ${Math.max(...h.map(r=>r.tot))}`:'Nessuna partita ancora'}</span></button>`}).join('')}</div>`;
+  $('pan').innerHTML=`<div class="ph"><h2 id="setT">Chi gioca?</h2><button class="xbtn" id="setX">Chiudi</button></div><p class="note">L'esame salva voto, fortuna e storico nel profilo scelto.${inGame()?' Scegliendo un profilo parte una nuova partita.':''}</p>${API?'<div class="ltools"><input class="inp" type="password" id="pwd" placeholder="Password" aria-label="Password profilo" style="width:14ch;font-size:16px"></div><p class="note" id="authMsg">La prima volta che scegli un profilo, la password che scrivi diventa quella del profilo.</p>':''}<div class="profs">${PROFS.map(pr=>{const h=histG(pr).filter(r=>!r.mp);return `<button data-prof="${pr}"${S.prof===pr?' aria-pressed="true"':''}><b>${pr}</b><span>${h.length?`${h.length} ${h.length===1?'partita':'partite'} · voto medio ${Math.round(h.reduce((a,r)=>a+(r.v2??r.v*10),0)/h.length)} · record ${Math.max(...h.map(r=>r.tot))}`:'Nessuna partita ancora'}</span></button>`}).join('')}</div>`;
   $('sheet').classList.add('open');$('setX').focus();
 }
 // Sceglie il profilo dopo il controllo della password. Ritorna false se non è entrato.
@@ -731,7 +732,7 @@ function renderSet(){
     if(t==='ch')return `<div class="opt"><b>${l}</b>${d?`<p>${d}</p>`:''}<div class="ch">${ch.map(([v,lab])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${String(P[k])===String(v)}">${lab}</button>`).join('')}</div></div>`;
     if(t==='col')return `<div class="opt"><b>${l}</b><div class="ch">${ch.map(v=>`<button class="cs" data-k="${k}" data-v="${v}" aria-pressed="${P[k]===v}" aria-label="${v}" title="${v}"><i style="background:${DCOL[v][0]}"></i></button>`).join('')}</div>${prev}</div>`;
     if(t==='felt')return `<div class="opt"><b>${l}</b><div class="ch">${ch.map(v=>`<button class="cs" data-k="${k}" data-v="${v}" aria-pressed="${P[k]===v}" aria-label="${v}" title="${v}"><i style="background:${FELT[v][0]}"></i></button>`).join('')}</div></div>`;
-  }).join('')+`<h3>Profili</h3>${PROFS.map(pr=>{const h=histG(pr);return `<div class="opt"><b>${pr}</b><p>${h.length?`${h.length} ${h.length===1?'partita':'partite'} · voto medio ${Math.round(h.reduce((a,r)=>a+(r.v2??r.v*10),0)/h.length)} · record ${Math.max(...h.map(r=>r.tot))}`:'Nessuna partita salvata'}</p><div class="ch">${resetBtn(pr)}</div></div>`}).join('')}<div class="opt"><b>Ripristina</b><p>Torna alle impostazioni iniziali.</p><button class="xbtn" id="setR" style="grid-row:1/3;grid-column:2">Ripristina</button></div>`;
+  }).join('')+`<h3>Profili</h3>${PROFS.map(pr=>{const h=histG(pr).filter(r=>!r.mp);return `<div class="opt"><b>${pr}</b><p>${h.length?`${h.length} ${h.length===1?'partita':'partite'} · voto medio ${Math.round(h.reduce((a,r)=>a+(r.v2??r.v*10),0)/h.length)} · record ${Math.max(...h.map(r=>r.tot))}`:'Nessuna partita salvata'}</p><div class="ch">${resetBtn(pr)}</div></div>`}).join('')}<div class="opt"><b>Ripristina</b><p>Torna alle impostazioni iniziali.</p><button class="xbtn" id="setR" style="grid-row:1/3;grid-column:2">Ripristina</button></div>`;
 }
 const openSet=()=>{renderSet();$('sheet').classList.add('open');$('setX').focus()};
 const closeSet=()=>{$('sheet').classList.remove('open');$('setBtn').focus()};
@@ -779,7 +780,7 @@ function onMsg(m){
     const sc=Array.isArray(d.sc)&&d.sc.length<=20?d.sc.map(x=>x===null?null:num(x)):[];
     const o={p:d.p,g,sc,tot:num(d.tot),up:num(d.up),turn:num(d.turn,1),roll:num(d.roll),dice:Array.isArray(d.dice)?d.dice.slice(0,5).map(x=>Math.min(6,Math.max(0,num(x)))):[0,0,0,0,0],done:!!d.done,t:num(d.t)};
     const k=d.p+'|'+g;if(!LV.pl[k]||LV.pl[k].t<=o.t)LV.pl[k]=o;
-    if(o.done&&d.res){(LV.res[g]=LV.res[g]||{})[d.p]={tot:num(d.res.tot),voto:num(d.res.voto),luck:num(d.res.luck),lost:num(d.res.lost)}}
+    if(o.done&&d.res){(LV.res[g]=LV.res[g]||{})[d.p]={tot:num(d.res.tot),voto:num(d.res.voto),luck:num(d.res.luck),lost:num(d.res.lost)};if(S.live&&g===S.live.g&&d.p!==S.prof)renderEnd()}
   }
   renderLive();
 }
@@ -889,7 +890,7 @@ async function setVariant(id,keepGame){
   ready=true;render();
 }
 function openVar(){
-  $('pan').innerHTML=`<div class="ph"><h2 id="setT">Variante</h2><button class="xbtn" id="setX">Chiudi</button></div><p class="note">Cambiando variante parte una nuova partita.${S.live?' Nella partita live la variante la decide chi avvia la partita.':''}</p><div class="profs">${Object.values(YZ.VARIANTS).map(W=>{const st=(window.STATS||{})[W.id];const soon=W.id==='maxi'&&!st;return `<button data-var="${W.id}" aria-pressed="${W.id===V.id}"${soon?' disabled':''}><b>${W.name}${soon?' · in arrivo':''}</b><span>${RULES[W.id].d}${st?` Media ottimale ${fmt(st.mean)}.`:''}</span></button>`}).join('')}</div>`;
+  $('pan').innerHTML=`<div class="ph"><h2 id="setT">Variante</h2><button class="xbtn" id="setX">Chiudi</button></div><p class="note">${S.live?'In una stanza live la variante è quella scelta quando è stata creata la stanza.':'Cambiando variante parte una nuova partita.'}</p><div class="profs">${Object.values(YZ.VARIANTS).map(W=>{const st=(window.STATS||{})[W.id];const soon=W.id==='maxi'&&!st;return `<button data-var="${W.id}" aria-pressed="${W.id===V.id}"${soon||S.live?' disabled':''}><b>${W.name}${soon?' · in arrivo':''}</b><span>${RULES[W.id].d}${st?` Media ottimale ${fmt(st.mean)}.`:''}</span></button>`}).join('')}</div>`;
   $('sheet').classList.add('open');$('setX').focus();
 }
 function openRules(id){
@@ -898,7 +899,7 @@ function openRules(id){
   $('sheet').classList.add('open');$('setX').focus();
 }
 $('varBtn').addEventListener('click',openVar);$('rulesBtn').addEventListener('click',()=>openRules());
-$('sheet').addEventListener('click',e=>{const vb=e.target.closest('[data-var]');if(vb){closeSet();if(vb.dataset.var!==V.id||inGame())setVariant(vb.dataset.var);return}
+$('sheet').addEventListener('click',e=>{const vb=e.target.closest('[data-var]');if(vb){closeSet();if(!S.live&&(vb.dataset.var!==V.id||inGame()))setVariant(vb.dataset.var);return}
   const rb=e.target.closest('[data-rules]');if(rb)openRules(rb.dataset.rules);
   if(e.target.closest('[data-lbv]')){LBV=e.target.closest('[data-lbv]').dataset.lbv;openLB()}});
 
@@ -928,14 +929,14 @@ const TROPHIES=[
 let LBV=null;
 function openLB(){
   LBV=LBV||V.id;
-  const rows=PROFS.map(pr=>{const all=histG(pr),H=all.filter(r=>(r.var||'casa')===LBV),n=H.length,w=winsG(pr).length,tr=TROPHIES.filter(t=>t[2](all,w)).length;
+  const rows=PROFS.map(pr=>{const all=histG(pr),H=all.filter(r=>(r.var||'casa')===LBV&&!r.mp),n=H.length,w=winsG(pr).length,tr=TROPHIES.filter(t=>t[2](all,w)).length;
     return{pr,n,rec:n?Math.max(...H.map(r=>r.tot)):null,avg:n?H.reduce((a,r)=>a+r.tot,0)/n:null,vm:n?H.reduce((a,r)=>a+vv(r),0)/n:null,vb:n?Math.max(...H.map(vv)):null,lk:n?H.reduce((a,r)=>a+r.luck,0)/n:null,w,tr}}).sort((a,b)=>(b.vm??-1)-(a.vm??-1));
   const tab=(title,f)=>`<h3>${title}</h3><ol class="lbo">${rows.slice().sort((a,b)=>(f(b)??-1e9)-(f(a)??-1e9)).map(r=>`<li><b>${r.pr}</b><span>${f(r)==null?'—':typeof f(r)==='number'&&!Number.isInteger(f(r))?fmt(f(r)):f(r)}</span></li>`).join('')}</ol>`;
   $('pan').innerHTML=`<div class="ph"><h2 id="setT">Classifiche e trofei</h2><button class="xbtn" id="setX">Chiudi</button></div>
    <p class="note">Contano le partite senza consigli salvate su questo dispositivo.</p>
    <div class="ch">${Object.values(YZ.VARIANTS).map(W=>`<button data-lbv="${W.id}" aria-pressed="${W.id===LBV}">${W.name}</button>`).join('')}</div>
    <div class="lbg">${tab('Voto medio',r=>r.vm==null?null:Math.round(r.vm))}${tab('Record',r=>r.rec)}${tab('Punteggio medio',r=>r.avg)}${tab('Miglior voto',r=>r.vb)}${tab('Fortuna media',r=>r.lk)}${tab('Partite giocate',r=>r.n)}${tab('Vittorie live',r=>r.w)}${tab('Trofei',r=>r.tr)}</div>
-   ${PROFS.map(pr=>{const all=histG(pr),w=winsG(pr).length;return `<h3>Trofei di ${pr} (${TROPHIES.filter(t=>t[2](all,w)).length}/${TROPHIES.length})</h3><div class="trs">${TROPHIES.map(t=>{const ok=t[2](all,w);return `<div class="tro${ok?' ok':''}"><b>${t[0]}</b><em>${ok?'Sbloccato':'Da sbloccare'}</em><span>${t[1]}</span></div>`}).join('')}</div>`}).join('')}`;
+   ${PROFS.map(pr=>{const all=histG(pr),w=winsG(pr).length,mp=all.filter(r=>r.mp).slice(-10).reverse();return `<h3>Trofei di ${pr} (${TROPHIES.filter(t=>t[2](all,w)).length}/${TROPHIES.length})</h3><div class="trs">${TROPHIES.map(t=>{const ok=t[2](all,w);return `<div class="tro${ok?' ok':''}"><b>${t[0]}</b><em>${ok?'Sbloccato':'Da sbloccare'}</em><span>${t[1]}</span></div>`}).join('')}</div>${mp.length?`<h3>Partite in stanza di ${pr}</h3><div class="scroll"><table><thead><tr><th>Data</th><th>Variante</th><th>Punti</th><th>Posto</th></tr></thead><tbody>${mp.map(r=>`<tr><td>${r.d}</td><td>${esc2(YZ.VARIANTS[r.var]?.name||r.var)}</td><td>${r.tot}</td><td>${r.pos}° di ${r.n}</td></tr>`).join('')}</tbody></table></div>`:''}`}).join('')}`;
   $('sheet').classList.add('open');$('setX').focus();
 }
 $('lbBtn').addEventListener('click',()=>{LBV=V.id;openLB()});
@@ -1013,6 +1014,7 @@ function rmApply(room){
   const js=JSON.stringify(room);
   if(js===RMJS)return;
   RMJS=js;RM=room;
+  if(room.status==='done')rmRecord(room);
   if(room.mode==='turns'){
     if(room.g!==S.rm.n){S.rm.n=room.g;S.rm.sub=0;newGame()}
     const me=room.cur&&room.cur[rmMe()];
@@ -1048,6 +1050,32 @@ async function rmNext(){
   render();
 }
 function rmLeaveRoom(){rmCall('leave',{code:S.rm.code}).finally(()=>{rmDetach();render()})}
+function rmSeries(p){
+  if(RM.mode==='free')return ((RM.free&&RM.free[p])||[]).reduce((a,r)=>a+(r.tot||0),0);
+  const closed=(RM.past||[]).reduce((a,x)=>a+((x.tot||{})[p]||0),0);
+  const cur=RM.over?0:((RM.cur&&RM.cur[p])?RM.cur[p].tot||0:0);
+  return closed+cur;
+}
+// A fine serie salva nello storico del profilo le partite giocate (con flag mp, senza voto/fortuna).
+function rmRecord(room){
+  if(!S.prof||room.status!=='done'||!room.players.includes(S.prof))return;
+  const me=S.prof, key='mp-'+room.code+'-';
+  const games=room.mode==='free'
+    ?((room.free&&room.free[me])||[]).map(r=>({g:r.g,tot:r.tot,players:room.players.map(p=>({p,tot:((room.free[p]||[]).find(x=>x.g===r.g)||{}).tot||0}))}))
+    :(room.past||[]).map(x=>({g:x.g,tot:(x.tot||{})[me]||0,players:room.players.map(p=>({p,tot:(x.tot||{})[p]||0}))}));
+  if(!games.length)return;
+  const h=histG().filter(r=>!String(r.gid).startsWith(key));
+  const d=new Date().toLocaleDateString('it-IT');
+  games.forEach(x=>{
+    const ord=x.players.slice().sort((a,b)=>b.tot-a.tot);
+    const pos=ord.findIndex(o=>o.p===me)+1;
+    h.push({gid:key+x.g,mp:1,d,var:room.variant||'casa',tot:x.tot,pos,n:room.players.length,mode:room.mode});
+  });
+  localStorage.setItem('yatzy-storico-'+me,JSON.stringify(h.slice(-300)));
+  const best=(()=>{const s=room.players.map(p=>({p,t:rmSeries(p)})).sort((a,b)=>b.t-a.t);return s[0]&&(s.length<2||s[0].t>s[1].t)?s[0]:null})();
+  if(best&&best.p===me)addWin('mp-'+room.code);
+  pushProf();
+}
 function renderRoom(){
   const sec=$('roomSec');
   document.body.classList.toggle('inroom',!!S.rm);
@@ -1055,19 +1083,21 @@ function renderRoom(){
   sec.hidden=false;
   const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const host=RM.host===rmMe(), n=RM.players.length;
+  const ranked=RM.players.slice().sort((a,b)=>rmSeries(b)-rmSeries(a));
   const rows=RM.players.map(p=>{
-    const cur=RM.cur&&RM.cur[p];
-    const tt=RM.mode==='free'?`${((RM.free&&RM.free[p])||[]).length}/${RM.games} partite`:`${cur?cur.tot:0} pt`;
     const act=RM.mode==='turns'&&RM.status==='playing'&&!RM.over&&RM.players[RM.k%n]===p;
-    return `<li class="${act?'act':''}"><b>${esc(p)}</b>${p===RM.host?' ·host':''} <span>${tt}</span>${act?' ← turno':''}</li>`;
+    return `<li class="${act?'act':''}"><b>${esc(p)}</b>${p===RM.host?' ·host':''} <span>${rmSeries(p)} pt</span>${act?' ← turno':''}</li>`;
   }).join('');
   let info='';
-  if(RM.status==='done')info='Serie conclusa.';
+  const leader=ranked[0], lead=leader?`${esc(leader)} con ${rmSeries(leader)} pt`:'';
+  if(RM.status==='done')info=`Serie conclusa. Vince <b>${lead}</b>.`;
   else if(RM.status==='lobby')info='In attesa di giocatori. Il host avvia quando siete pronti (minimo 2).';
   else if(RM.mode==='turns'){
     if(RM.over)info=`Turno finito per tutti. Partita ${RM.g}/${RM.games}.`;
     else info=`Turno di <b>${esc(RM.players[RM.k%n])}</b> · partita ${RM.g}/${RM.games}`;
-  }else info=`Partita libera · partita ${S.rm.n}/${RM.games}`;
+  }else if(S.rm.sub===S.rm.n&&S.rm.n>=RM.games)info='Hai finito tutte le partite. Aspetta gli altri giocatori.';
+  else if(S.rm.sub===S.rm.n)info=`Partita ${S.rm.sub}/${RM.games} inviata. Premi «Partita successiva» quando vuoi.`;
+  else info=`Partita libera · partita ${S.rm.n}/${RM.games}`;
   let past='';
   if(RM.mode==='turns'&&RM.past&&RM.past.length)past='<p class="rmp">Partite chiuse: '+RM.past.map(p=>{const t=Object.entries(p.tot||{}).sort((a,b)=>b[1]-a[1]);return '#'+p.g+' '+esc(t.length?t[0][0]+' '+t[0][1]:'')}).join(' · ')+'</p>';
   let btns=`<button data-rmx="copy">Copia codice</button>`;
@@ -1093,7 +1123,7 @@ function rmOpenMenu(){
       <button data-rf="games:7">7</button>
       <input id="rmGc" type="number" min="1" max="30" placeholder="Altro">
     </div>
-    <div class="rmf"><b>Variante</b><select id="rmVar">${Object.keys(YZ.VARIANTS).filter(k=>k!=='maxi').map(k=>`<option value="${k}" ${k===S.var?'selected':''}>${esc2(YZ.VARIANTS[k].name)}</option>`).join('')}</select></div>
+    <div class="rmf"><b>Variante</b><select id="rmVar">${Object.keys(YZ.VARIANTS).map(k=>`<option value="${k}" ${k===S.var?'selected':''}>${esc2(YZ.VARIANTS[k].name)}</option>`).join('')}</select></div>
     <div class="rmb"><button data-rm="create">Crea stanza</button></div>
     <div class="rmf"><b>Entra</b><input id="rmCode" maxlength="8" placeholder="Codice"><button data-rm="join">Entra</button></div>
     <p class="rmi" id="rmMsg"></p>`;
@@ -1117,6 +1147,7 @@ async function rmEnter(room){
 async function rmCreate(){
   const msg=$('rmMsg');
   const g=rmSel.games;
+  if(!Number.isInteger(g)||g<1||g>30){msg.textContent='Scrivi un numero di partite tra 1 e 30.';return}
   const variant=$('rmVar').value;
   if(variant!==V.id)await setVariant(variant,true);
   const body={mode:rmSel.mode,games:g,variant,nc:V.nc,turns:V.turns};
@@ -1147,7 +1178,11 @@ $('sheet').addEventListener('click',async e=>{
   if(x){x.dataset.rm==='create'?rmCreate():rmJoin();return}
 });
 $('sheet').addEventListener('input',e=>{
-  if(e.target.id==='rmGc'){const v=parseInt(e.target.value,10);if(v>=1&&v<=30)rmSel.games=v}
+  if(e.target.id!=='rmGc')return;
+  const v=parseInt(e.target.value,10);
+  rmSel.games=v;
+  document.querySelectorAll('[data-rf^="games:"]').forEach(b=>b.classList.remove('on'));
+  const msg=$('rmMsg');if(msg)msg.textContent=(v>=1&&v<=30)||!e.target.value?'':'Scrivi un numero tra 1 e 30.';
 });
 $('roomSec').addEventListener('click',async e=>{
   const b=e.target.closest('[data-rmx]');
